@@ -1,0 +1,7 @@
+backups/
+install/*.log
+node_modules/
+terminal/.cache/
+terminal/.projects
+data/config.json
+data/shortcuts.json

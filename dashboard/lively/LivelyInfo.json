@@ -1,0 +1,17 @@
+{
+  "AppVersion": "2.0.0.0",
+  "Title": "devdesk",
+  "Thumbnail": null,
+  "Preview": null,
+  "Desc": "Live developer dashboard served from localhost:4317",
+  "Author": "devdesk",
+  "License": null,
+  "Contact": null,
+  "Type": 1,
+  "FileName": "index.html",
+  "Arguments": null,
+  "IsAbsolutePath": false,
+  "Id": null,
+  "Tags": null,
+  "Version": 0
+}

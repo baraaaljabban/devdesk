@@ -1,0 +1,13 @@
+{
+  "prButton": { "label": "Pull Requests", "url": "https://github.com/pulls/review-requested" },
+  "shortcuts": [
+    { "id": "vscode", "label": "VS Code", "icon": "💻", "app": "Microsoft.VisualStudioCode" },
+    { "id": "terminal", "label": "Terminal", "icon": "⌨️", "app": "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App" },
+    { "id": "github", "label": "GitHub", "icon": "🐙", "url": "https://github.com" },
+    { "id": "gmail", "label": "Gmail", "icon": "📧", "url": "https://mail.google.com" },
+    { "id": "calendar", "label": "Calendar", "icon": "📅", "url": "https://calendar.google.com" },
+    { "id": "explorer", "label": "Explorer", "icon": "🗂️", "app": "Microsoft.Windows.Explorer" },
+    { "id": "downloads", "label": "Downloads", "icon": "⬇️", "folder": "%USERPROFILE%\\Downloads" },
+    { "id": "devdesk", "label": "devdesk", "icon": "🛠️", "code": "%USERPROFILE%\\devdesk" }
+  ]
+}

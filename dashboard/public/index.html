@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>devdesk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700&family=JetBrains+Mono:wght@400;600&family=IBM+Plex+Sans+Arabic:wght@300;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true">
+  <div class="wp" id="wpA"></div>
+  <div class="wp" id="wpB"></div>
+  <div class="scrim"></div>
+</div>
+<button class="wp-caption clickable" id="wpCaption" hidden></button>
+
+<main class="layout">
+  <section class="hero">
+    <div class="clock clickable" data-open='{"kind":"builtin","id":"calendar"}'>
+      <span id="hh">--</span><span class="colon">:</span><span id="mm">--</span><span class="clock-side"><span class="ampm" id="ampm">--</span><span class="sec" id="ss">--</span></span>
+    </div>
+    <div class="greet-ar" id="greetAr" dir="rtl" lang="ar"></div>
+    <div class="dates">
+      <span id="dateEn"></span>
+      <span class="dot">•</span>
+      <span id="dateAr" dir="rtl" lang="ar"></span>
+      <span class="dot">•</span>
+      <span id="dateHijri" dir="rtl" lang="ar"></span>
+    </div>
+    <div class="dayprogress"><div class="fill" id="dayFill"></div><span id="dayLabel"></span></div>
+    <div class="chips" id="chips"></div>
+    <p class="funline" id="funLine"></p>
+  </section>
+
+  <aside class="side">
+    <article class="card launcher">
+      <button class="prbtn clickable" data-open='{"kind":"pulls"}'>
+        <span class="prbtn-ic">⇄</span>
+        <span class="prbtn-txt"><b id="prBtnLabel">Pull Requests</b><small id="prBtnSub">open GitHub</small></span>
+        <span class="prbtn-arrow">↗</span>
+      </button>
+      <div class="tiles" id="tiles"></div>
+    </article>
+    <article class="card prs">
+      <header><h2><span class="ic">⇄</span> Pull requests</h2><span class="pr-counts"><span class="badge warn" id="reviewCount" title="waiting for your review">–</span><span class="badge" id="mineCount" title="your open PRs">–</span></span></header>
+      <div class="scroll" id="prScroll">
+        <div class="subhead clickable" data-open='{"kind":"url","url":"https://github.com/pulls/review-requested"}' data-label="review requests"><span>◎ Waiting for your review</span><span class="arrow">↗</span></div>
+        <ul class="list" id="reviewList"></ul>
+        <div class="subhead clickable" data-open='{"kind":"url","url":"https://github.com/pulls"}' data-label="your PRs"><span>⇡ Your open PRs</span><span class="arrow">↗</span></div>
+        <ul class="list" id="mineList"></ul>
+      </div>
+    </article>
+  </aside>
+
+  <section class="bottom">
+    <article class="card chip-card clickable" data-open='{"kind":"builtin","id":"taskmgr"}'>
+      <header><h2><span class="ic">▣</span> CPU</h2><span class="muted mono" id="cpuName"></span></header>
+      <div class="sysgrid">
+        <div class="ring"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="50"/><circle class="val" id="cpuArc" cx="60" cy="60" r="50"/></svg><div class="ringtext"><b id="cpuLoad">–</b><small>LOAD</small></div></div>
+        <div class="bars">
+          <div class="stats">
+            <div><b id="cpuTemp">–</b><small>temp</small></div>
+            <div><b id="cpuClock">–</b><small>clock</small></div>
+            <div><b id="cpuPower">–</b><small>power</small></div>
+          </div>
+          <div class="bar"><label>RAM <span class="mono" id="cpuMemTxt"></span></label><div class="track"><div class="fill" id="cpuMemFill"></div></div></div>
+          <svg class="spark" viewBox="0 0 300 50" preserveAspectRatio="none"><path id="cpuSpark"/></svg>
+        </div>
+      </div>
+    </article>
+
+    <article class="card chip-card clickable" data-open='{"kind":"builtin","id":"taskmgr"}'>
+      <header><h2><span class="ic">◧</span> GPU</h2><span class="muted mono" id="gpuName"></span></header>
+      <div class="sysgrid">
+        <div class="ring"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="50"/><circle class="val" id="gpuArc" cx="60" cy="60" r="50"/></svg><div class="ringtext"><b id="gpuLoad">–</b><small>LOAD</small></div></div>
+        <div class="bars">
+          <div class="stats">
+            <div><b id="gpuTemp">–</b><small>temp</small></div>
+            <div><b id="gpuClock">–</b><small>clock</small></div>
+            <div><b id="gpuPower">–</b><small>power</small></div>
+          </div>
+          <div class="bar"><label>VRAM <span class="mono" id="gpuMemTxt"></span></label><div class="track"><div class="fill" id="gpuMemFill"></div></div></div>
+          <svg class="spark" viewBox="0 0 300 50" preserveAspectRatio="none"><path id="gpuSpark"/></svg>
+        </div>
+      </div>
+    </article>
+
+    <article class="card weather clickable" id="weatherCard">
+      <header><h2><span class="ic">☼</span> <span id="wPlace">Weather</span></h2><span class="muted" id="wDesc"></span></header>
+      <div class="wnow"><span class="wicon" id="wIcon">·</span><span class="wtemp" id="wTemp">–</span><span class="muted" id="wFeels"></span></div>
+      <div class="wdays" id="wDays"></div>
+    </article>
+
+    <article class="card commits">
+      <header><h2><span class="ic">✦</span> Commits</h2></header>
+      <div class="cnums"><div><b id="cToday">–</b><small>today</small></div><div><b id="cWeek">–</b><small>this week</small></div></div>
+      <ul class="list tight" id="cRepos"></ul>
+    </article>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

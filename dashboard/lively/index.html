@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>devdesk</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07080d; color: #6b7394; font: 14px "Segoe UI", sans-serif; display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<div id="msg">starting devdesk…</div>
+<script>
+  const target = 'http://localhost:4317/';
+  async function go() {
+    try {
+      await fetch(target + 'health', { cache: 'no-store', mode: 'no-cors' });
+      location.replace(target);
+      return;
+    } catch {}
+    setTimeout(go, 2000);
+  }
+  go();
+</script>
+</body>
+</html>
