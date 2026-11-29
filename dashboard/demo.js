@@ -28,7 +28,17 @@ module.exports = {
     ],
   }),
   worktime: () => ({ today: (5 * 60 + 12) * 60_000, week: (23 * 60 + 40) * 60_000, since: Date.now() - 6 * 3600_000 }),
-  wallpaper: () => ({ available: false }),
+  wallpaper: () => ({
+    available: true,
+    version: 'demo-unsplash-1',
+    meta: {
+      title: 'Golden hour above the clouds',
+      place: 'Photo by @nitishm on Unsplash',
+      copyright: 'Unsplash License',
+      link: 'https://unsplash.com/photos/landscape-photography-of-mountains-with-cloudy-skies-during-golden-hour-RbbdzZBKRDY',
+    },
+  }),
+  wallpaperFile: require('path').join(__dirname, 'demo-assets', 'background.jpg'),
   system: () => ({
     cpu: 23, cpuHistory: wave(60, 22, 12), cpuModel: 'AMD Ryzen 7 7840HS', cores: 16,
     mem: { total: 32 * 1024 ** 3, used: 14.2 * 1024 ** 3 },

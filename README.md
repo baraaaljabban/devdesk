@@ -4,7 +4,7 @@ A developer desktop for Windows 11: a live dashboard wallpaper, a lock screen th
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
-*All data in the screenshots comes from the built-in demo mode. It's made up.*
+*All data in the screenshots comes from the built-in demo mode. It's made up. Demo background: [photo by @nitishm on Unsplash](https://unsplash.com/photos/landscape-photography-of-mountains-with-cloudy-skies-during-golden-hour-RbbdzZBKRDY) (Unsplash License).*
 
 ## What you get
 

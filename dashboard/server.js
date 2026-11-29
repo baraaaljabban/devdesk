@@ -207,7 +207,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/config') return send(res, 200, DEMO ? demo.config() : actions.config());
     if (url.pathname === '/api/shortcuts') return send(res, 200, actions.shortcuts({ exampleOnly: DEMO }));
     if (url.pathname === '/api/wallpaper') return send(res, 200, DEMO ? demo.wallpaper() : await wallpaper.summary());
-    if (url.pathname === '/api/wallpaper/image') return DEMO ? send(res, 404, { error: 'demo' }) : wallpaper.serveImage(res);
+    if (url.pathname === '/api/wallpaper/image') {
+      if (!DEMO) return wallpaper.serveImage(res);
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
+      return fs.createReadStream(demo.wallpaperFile).pipe(res);
+    }
     if (url.pathname === '/api/open') {
       if (DEMO) return send(res, 200, { ok: true, demo: true });
       const origin = req.headers.origin;
