@@ -318,6 +318,8 @@ async function loadShortcuts() {
   try {
     const s = await (await fetch('/api/shortcuts')).json();
     if (s.prButton && s.prButton.label) $('prBtnLabel').textContent = s.prButton.label;
+    if (s.prLinks && s.prLinks.review) $('reviewHead').dataset.open = JSON.stringify({ kind: 'url', url: s.prLinks.review });
+    if (s.prLinks && s.prLinks.mine) $('mineHead').dataset.open = JSON.stringify({ kind: 'url', url: s.prLinks.mine });
     $('tiles').innerHTML = (s.shortcuts || []).map((x) => `<button class="tile" data-open="${attr({ kind: 'shortcut', id: x.id })}" data-label="${esc(x.label)}" title="${esc(x.label)}"><span class="ti">${esc(x.icon || '•')}</span><span class="tl">${esc(x.label)}</span></button>`).join('');
   } catch {}
 }

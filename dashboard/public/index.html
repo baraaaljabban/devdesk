@@ -47,9 +47,9 @@
     <article class="card prs">
       <header><h2><span class="ic">⇄</span> Pull requests</h2><span class="pr-counts"><span class="badge warn" id="reviewCount" title="waiting for your review">–</span><span class="badge" id="mineCount" title="your open PRs">–</span></span></header>
       <div class="scroll" id="prScroll">
-        <div class="subhead clickable" data-open='{"kind":"url","url":"https://github.com/pulls/review-requested"}' data-label="review requests"><span>◎ Waiting for your review</span><span class="arrow">↗</span></div>
+        <div class="subhead clickable" id="reviewHead" data-open='{"kind":"url","url":"https://github.com/pulls/review-requested"}' data-label="review requests"><span>◎ Waiting for your review</span><span class="arrow">↗</span></div>
         <ul class="list" id="reviewList"></ul>
-        <div class="subhead clickable" data-open='{"kind":"url","url":"https://github.com/pulls"}' data-label="your PRs"><span>⇡ Your open PRs</span><span class="arrow">↗</span></div>
+        <div class="subhead clickable" id="mineHead" data-open='{"kind":"url","url":"https://github.com/pulls"}' data-label="your PRs"><span>⇡ Your open PRs</span><span class="arrow">↗</span></div>
         <ul class="list" id="mineList"></ul>
       </div>
     </article>

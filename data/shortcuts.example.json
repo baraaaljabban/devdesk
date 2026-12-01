@@ -1,5 +1,6 @@
 {
   "prButton": { "label": "Pull Requests", "url": "https://github.com/pulls/review-requested" },
+  "prLinks": { "review": "https://github.com/pulls/review-requested", "mine": "https://github.com/pulls" },
   "shortcuts": [
     { "id": "vscode", "label": "VS Code", "icon": "💻", "app": "Microsoft.VisualStudioCode" },
     { "id": "terminal", "label": "Terminal", "icon": "⌨️", "app": "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App" },
