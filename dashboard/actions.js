@@ -41,7 +41,7 @@ function knownRepos() {
 
 function openUrl(url) {
   if (typeof url !== 'string' || !/^https:\/\/[^\s"]+$/i.test(url)) throw new Error('only https urls');
-  launch('explorer.exe', [url]);
+  launch('rundll32.exe', ['url.dll,FileProtocolHandler', url]);
 }
 
 function openShortcut(s) {
