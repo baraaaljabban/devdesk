@@ -88,7 +88,7 @@ Open http://localhost:4318 for the dashboard and http://localhost:4318/lock for 
 
 | Part | Where |
 |---|---|
-| Dashboard server | `dashboard/server.js`, started hidden at login from the Startup folder |
+| Dashboard server | `dashboard/server.js`, run by scheduled task `devdesk-dashboard` at login and on unlock, and re-checked every 5 minutes so it comes back if it ever stops; errors go to `%LOCALAPPDATA%\devdesk\server.log` |
 | Wallpaper | Lively shows `dashboard/lively/index.html`, which redirects to the server |
 | Temperatures | scheduled task `devdesk-sensors` (elevated, no network port) reads LibreHardwareMonitorLib into `%LOCALAPPDATA%\devdesk\sensors.json` |
 | Work hours | tasks `devdesk-worklog-lock` / `-unlock` append to `%LOCALAPPDATA%\devdesk\worklog.csv`; the server adds a heartbeat every minute so sleep isn't counted |

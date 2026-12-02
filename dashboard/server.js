@@ -10,6 +10,19 @@ const createWorktime = require('./worktime');
 const renderLock = require('./lock');
 
 const PORT = Number(process.env.DEVDESK_PORT || 4317);
+const LOG_FILE = path.join(process.env.LOCALAPPDATA || __dirname, 'devdesk', 'server.log');
+
+function logError(kind, err) {
+  try {
+    fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
+    if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 1024 * 1024) fs.renameSync(LOG_FILE, `${LOG_FILE}.old`);
+    fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} ${kind} ${err && err.stack ? err.stack : err}\n`);
+  } catch {}
+}
+
+process.on('uncaughtException', (e) => logError('uncaughtException', e));
+process.on('unhandledRejection', (e) => logError('unhandledRejection', e));
+process.on('exit', (code) => logError('exit', `code ${code}`));
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC = path.join(__dirname, 'public');
 
@@ -228,6 +241,11 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     return send(res, 500, { error: String(e && e.message) });
   }
+});
+
+server.on('error', (e) => {
+  logError('server', e);
+  if (e.code === 'EADDRINUSE') process.exit(0);
 });
 
 server.listen(PORT, '127.0.0.1', () => {
