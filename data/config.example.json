@@ -3,5 +3,8 @@
   "workdayHours": 8,
   "longDayHours": 9,
   "chatModel": "sonnet",
-  "launcher": true
+  "launcher": true,
+  "videoQuality": "720",
+  "videoOnBattery": false,
+  "videoFolder": ""
 }

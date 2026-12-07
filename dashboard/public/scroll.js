@@ -10,6 +10,7 @@ window.dragScrolled = false;
       body: JSON.stringify({ kind, msg: String(msg).slice(0, 500), src, line, col, stack: String(stack || '').slice(0, 1500), ua: navigator.userAgent }),
     }).catch(() => {});
   };
+  window.__report = report;
   window.addEventListener('error', (e) => report('error', e.message, e.filename, e.lineno, e.colno, e.error && e.error.stack));
   window.addEventListener('unhandledrejection', (e) => report('rejection', e.reason && (e.reason.message || e.reason), '', 0, 0, e.reason && e.reason.stack));
 })();

@@ -232,16 +232,10 @@ async function refreshWallpaper() {
       wpFront = back;
     };
     img.src = `/api/wallpaper/image?v=${encodeURIComponent(w.version)}`;
-    const cap = $('wpCaption');
-    if (w.meta && (w.meta.title || w.meta.place)) {
-      cap.innerHTML = `📷 <b>${esc(w.meta.title)}</b>${w.meta.place ? ` · ${esc(w.meta.place)}` : ''}`;
-      cap.title = w.meta.copyright || '';
-      if (w.meta.link) { cap.dataset.open = JSON.stringify({ kind: 'url', url: w.meta.link }); cap.dataset.label = 'about this picture'; }
-      else delete cap.dataset.open;
-      cap.hidden = false;
-    } else {
-      cap.hidden = true;
-    }
+    window.__photoCaption = w.meta && (w.meta.title || w.meta.place)
+      ? { html: `📷 <b>${esc(w.meta.title)}</b>${w.meta.place ? ` · ${esc(w.meta.place)}` : ''}`, title: w.meta.copyright || '', link: w.meta.link || null }
+      : null;
+    if (window.renderCaption) window.renderCaption();
   } catch {}
 }
 

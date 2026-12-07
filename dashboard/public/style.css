@@ -59,23 +59,44 @@ button { font: inherit; color: inherit; background: none; border: 0; text-align:
     linear-gradient(0deg, rgba(5, 6, 12, 0.55) 0%, transparent 40%);
 }
 
+.wp-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  pointer-events: none;
+}
+.wp-video.on { opacity: 1; }
+
 .wp-caption {
   position: fixed;
   z-index: 2;
   left: var(--gutter);
-  bottom: calc(48px + clamp(8px, 0.6vw, 14px));
-  max-width: 30vw;
+  bottom: calc(48px + clamp(6px, 0.5vw, 12px));
+  max-width: 40vw;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 0.78em;
   color: rgba(255, 255, 255, 0.75);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
-  cursor: pointer;
   pointer-events: auto;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.wp-caption:hover { color: #fff; }
+.wp-caption[hidden], .wp-ctrl[hidden], .wp-btn[hidden] { display: none; }
+.wp-text { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wp-text:hover { color: #fff; }
 .wp-caption b { font-weight: 600; }
+.wp-ctrl { display: flex; gap: 4px; flex: 0 0 auto; }
+.wp-btn {
+  width: 26px; height: 22px; border-radius: 7px; display: grid; place-items: center; cursor: pointer; font-size: 0.95em;
+  background: rgba(14, 16, 26, 0.6); border: 1px solid rgba(255, 255, 255, 0.12); color: #fff; text-shadow: none;
+}
+.wp-btn:hover { background: rgba(183, 148, 246, 0.35); }
+.wp-btn.spin { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .layout {
   position: relative;

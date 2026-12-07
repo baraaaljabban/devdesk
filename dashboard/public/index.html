@@ -13,9 +13,17 @@
 <div class="sky" aria-hidden="true">
   <div class="wp" id="wpA"></div>
   <div class="wp" id="wpB"></div>
+  <video class="wp-video" id="vidA" muted playsinline preload="auto"></video>
+  <video class="wp-video" id="vidB" muted playsinline preload="auto"></video>
   <div class="scrim"></div>
 </div>
-<button class="wp-caption clickable" id="wpCaption" hidden></button>
+<div class="wp-caption" id="wpCaption" hidden>
+  <span class="wp-text clickable" id="wpText"></span>
+  <span class="wp-ctrl" id="vidCtrl" hidden>
+    <button type="button" class="wp-btn" id="vidNext" title="Another video">⟳</button>
+    <button type="button" class="wp-btn" id="vidMode" title="Switch to photo">🖼</button>
+  </span>
+</div>
 
 <main class="layout">
   <section class="hero">
@@ -126,5 +134,6 @@
 <script src="/scroll.js"></script>
 <script src="/app.js"></script>
 <script src="/claude-card.js"></script>
+<script src="/video-bg.js"></script>
 </body>
 </html>

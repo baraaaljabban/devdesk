@@ -10,6 +10,7 @@ const createWorktime = require('./worktime');
 const renderLock = require('./lock');
 const claude = require('./claude');
 const { streamChat, isFork } = require('./chat');
+const createVideo = require('./video');
 
 const sessionView = (s) => ({ ...claude.publicSession(s), owned: s.widget || isFork(s.id) });
 
@@ -55,6 +56,7 @@ function cached(ttlMs, fn) {
 }
 
 const hardware = createHardware({ run, cached });
+const video = createVideo({ config: () => actions.config() });
 const wallpaper = createWallpaper({ run, cached });
 
 function toast(title, message) {
@@ -235,6 +237,22 @@ const server = http.createServer(async (req, res) => {
       if (!trusted()) return send(res, 403, { error: 'forbidden' });
       actions.perform(await readBody(req));
       return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/video') {
+      if (DEMO) return send(res, 200, { available: false });
+      const [v, h] = await Promise.all([video.current(), hardware()]);
+      const onBattery = Boolean(h.battery && h.battery.present && !h.battery.plugged);
+      return send(res, 200, { ...v, onBattery, playOnBattery: Boolean(actions.config().videoOnBattery) });
+    }
+    if (url.pathname === '/api/video/file') return video.serve(req, res, url.searchParams.get('id'));
+    if (url.pathname === '/api/video/next') {
+      if (!trusted()) return send(res, 403, { error: 'forbidden' });
+      return send(res, 200, await video.current({ advance: 1 }));
+    }
+    if (url.pathname === '/api/video/mode') {
+      if (!trusted()) return send(res, 403, { error: 'forbidden' });
+      const b = await readBody(req);
+      return send(res, 200, { mode: video.setMode(b.mode) });
     }
     if (url.pathname === '/api/client-error') {
       if (!trusted()) return send(res, 403, { error: 'forbidden' });
