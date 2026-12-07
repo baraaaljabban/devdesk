@@ -44,6 +44,24 @@
       </button>
       <div class="tiles" id="tiles"></div>
     </article>
+    <article class="card claude" id="claudeCard">
+      <header>
+        <h2><span class="ic">✳</span> Claude</h2>
+        <span class="cl-actions">
+          <button class="mini" id="clHistoryBtn" title="Recent sessions">🕘</button>
+          <button class="mini" id="clNewBtn" title="New chat">＋</button>
+          <button class="mini" data-open='{"kind":"builtin","id":"claude-terminal"}' data-label="Claude in terminal" title="Claude in terminal">⌨</button>
+          <button class="mini" data-open='{"kind":"builtin","id":"claude-app"}' data-label="Claude app" title="Open the Claude app">↗</button>
+        </span>
+      </header>
+      <div class="cl-banner" id="clBanner" hidden></div>
+      <div class="cl-chat scroll" id="clChat"></div>
+      <div class="cl-history scroll" id="clHistory" hidden></div>
+      <form class="cl-input" id="clForm" autocomplete="off">
+        <input id="clInput" dir="auto" placeholder="اسألني شي… / Ask me anything" maxlength="8000">
+        <button type="submit" id="clSend" title="Send">➤</button>
+      </form>
+    </article>
     <article class="card prs">
       <header><h2><span class="ic">⇄</span> Pull requests</h2><span class="pr-counts"><span class="badge warn" id="reviewCount" title="waiting for your review">–</span><span class="badge" id="mineCount" title="your open PRs">–</span></span></header>
       <div class="scroll" id="prScroll">
@@ -104,5 +122,6 @@
 
 <div class="toast" id="toast"></div>
 <script src="/app.js"></script>
+<script src="/claude-card.js"></script>
 </body>
 </html>

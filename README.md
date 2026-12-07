@@ -12,6 +12,7 @@ A developer desktop for Windows 11: a live dashboard wallpaper, a lock screen th
 - 12-hour clock, time-of-day greeting (Levantine Arabic), Gregorian, Arabic and Hijri dates
 - Pull requests: waiting for your review + your open PRs in one scrollable card, via `gh`
 - Big **Pull Requests** button and a launcher grid for your apps, sites, folders and repos
+- **Claude card**: chat with Claude right on the desktop (streamed replies through your local Claude Code, no tools), browse your recent Claude Code sessions, and resume any of them in Windows Terminal. Needs Lively's input forwarding set to mouse + keyboard
 - CPU and GPU cards: load, temperature, clock, power, memory, load history
 - Weather (wttr.in), commits today / this week across your repos, work hours from lock/unlock
 - Background is your current Windows wallpaper (Spotlight rotates it daily); caption links to "about this picture"

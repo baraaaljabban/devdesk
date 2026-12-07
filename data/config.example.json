@@ -1,5 +1,6 @@
 {
   "nameAr": "",
   "workdayHours": 8,
-  "longDayHours": 9
+  "longDayHours": 9,
+  "chatModel": "sonnet"
 }

@@ -8,6 +8,8 @@ const actions = require('./actions');
 const createWallpaper = require('./wallpaper');
 const createWorktime = require('./worktime');
 const renderLock = require('./lock');
+const claude = require('./claude');
+const { streamChat } = require('./chat');
 
 const PORT = Number(process.env.DEVDESK_PORT || 4317);
 const LOG_FILE = path.join(process.env.LOCALAPPDATA || __dirname, 'devdesk', 'server.log');
@@ -225,14 +227,46 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
       return fs.createReadStream(demo.wallpaperFile).pipe(res);
     }
+    const trusted = () => req.method === 'POST' && req.headers['x-devdesk'] === '1' && (!req.headers.origin || ALLOWED_ORIGINS.has(req.headers.origin));
     if (url.pathname === '/api/open') {
       if (DEMO) return send(res, 200, { ok: true, demo: true });
-      const origin = req.headers.origin;
-      if (req.method !== 'POST' || req.headers['x-devdesk'] !== '1' || (origin && !ALLOWED_ORIGINS.has(origin))) {
-        return send(res, 403, { error: 'forbidden' });
-      }
+      if (!trusted()) return send(res, 403, { error: 'forbidden' });
       actions.perform(await readBody(req));
       return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/claude/sessions') {
+      return send(res, 200, DEMO ? demo.claudeSessions() : claude.listSessions(10).map(claude.publicSession));
+    }
+    if (url.pathname === '/api/claude/messages') {
+      if (DEMO) return send(res, 200, demo.claudeMessages(url.searchParams.get('id')));
+      const s = claude.findSession(url.searchParams.get('id'));
+      if (!s) return send(res, 404, { error: 'unknown session' });
+      return send(res, 200, { session: claude.publicSession(s), messages: claude.readMessages(s) });
+    }
+    if (url.pathname === '/api/claude/chat') {
+      if (!trusted()) return send(res, 403, { error: 'forbidden' });
+      const body = await readBody(req);
+      const message = String(body.message || '').trim();
+      if (!message || message.length > 8000) return send(res, 400, { error: 'empty or too long' });
+      if (DEMO) {
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+        res.write(`${JSON.stringify({ type: 'session', id: 'demo-live' })}\n`);
+        const words = 'This is demo mode, so this reply is canned. In your own setup the card streams real answers from Claude Code.'.split(' ');
+        let i = 0;
+        const timer = setInterval(() => {
+          if (i < words.length) { res.write(`${JSON.stringify({ type: 'delta', text: (i ? ' ' : '') + words[i++] })}\n`); return; }
+          clearInterval(timer);
+          res.end(`${JSON.stringify({ type: 'done' })}\n`);
+        }, 60);
+        return undefined;
+      }
+      let sessionId = null;
+      if (body.sessionId) {
+        const s = claude.findSession(body.sessionId);
+        if (!s || !s.widget) return send(res, 400, { error: 'only desktop chats can be continued here' });
+        sessionId = s.id;
+      }
+      return streamChat({ message, sessionId, model: actions.config().chatModel }, res);
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true }, 'application/json', { 'Access-Control-Allow-Origin': '*' });
     const file = path.normalize(path.join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname));

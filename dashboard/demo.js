@@ -39,6 +39,21 @@ module.exports = {
     },
   }),
   wallpaperFile: require('path').join(__dirname, 'demo-assets', 'background.jpg'),
+  claudeSessions: () => [
+    { id: 'demo-1', widget: true, title: 'Regex for semver tags', cwd: '', project: 'Desktop chat', branch: '', updatedAt: Date.now() - 12 * 60_000 },
+    { id: 'demo-2', widget: false, title: 'Add passkey sign-in to web-app', cwd: '', project: 'web-app', branch: 'feat/passkeys', updatedAt: Date.now() - 2 * 3600_000 },
+    { id: 'demo-3', widget: false, title: 'Flaky billing proration test', cwd: '', project: 'api', branch: 'fix/proration', updatedAt: Date.now() - 26 * 3600_000 },
+    { id: 'demo-4', widget: true, title: 'Explain CSS container queries', cwd: '', project: 'Desktop chat', branch: '', updatedAt: Date.now() - 50 * 3600_000 },
+  ],
+  claudeMessages: () => ({
+    session: { id: 'demo-1', widget: true, title: 'Regex for semver tags', project: 'Desktop chat' },
+    messages: [
+      { role: 'user', text: 'regex that matches git tags like v1.2.3 and v1.2.3-rc.1' },
+      { role: 'assistant', text: 'Try this:\n\n```\n^v\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?$\n```\n\nIt matches `v1.2.3` and `v1.2.3-rc.1`, and rejects `1.2.3` (no `v`).' },
+      { role: 'user', text: 'and only stable ones?' },
+      { role: 'assistant', text: 'Drop the optional part: `^v\\d+\\.\\d+\\.\\d+$`' },
+    ],
+  }),
   system: () => ({
     cpu: 23, cpuHistory: wave(60, 22, 12), cpuModel: 'AMD Ryzen 7 7840HS', cores: 16,
     mem: { total: 32 * 1024 ** 3, used: 14.2 * 1024 ** 3 },

@@ -1,4 +1,5 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 
@@ -30,7 +31,7 @@ function shortcuts({ exampleOnly = false } = {}) {
 }
 
 function config() {
-  return { nameAr: '', workdayHours: 8, longDayHours: 9, ...(readLocal('config') || {}) };
+  return { nameAr: '', workdayHours: 8, longDayHours: 9, chatModel: 'sonnet', ...(readLocal('config') || {}) };
 }
 
 function knownRepos() {
@@ -55,7 +56,16 @@ function openShortcut(s) {
 const BUILTIN = {
   taskmgr: () => launch('taskmgr.exe'),
   calendar: () => openUrl('https://calendar.google.com'),
+  'claude-app': () => launch('rundll32.exe', ['url.dll,FileProtocolHandler', 'claude://claude.ai/new']),
+  'claude-terminal': () => launch('wt.exe', ['-d', os.homedir(), 'claude']),
 };
+
+function resumeInTerminal(id) {
+  const s = require('./claude').findSession(id);
+  if (!s) throw new Error('unknown session');
+  const dir = fs.existsSync(s.cwd) ? s.cwd : os.homedir();
+  launch('wt.exe', ['-d', dir, 'claude', '--resume', s.id]);
+}
 
 function perform(body) {
   switch (body && body.kind) {
@@ -72,6 +82,8 @@ function perform(body) {
       if (!knownRepos().includes(body.path)) throw new Error('unknown repo');
       return launch(CODE, [body.path]);
     }
+    case 'claude-resume':
+      return resumeInTerminal(String(body.id || ''));
     case 'builtin': {
       const fn = BUILTIN[body.id];
       if (!fn) throw new Error('unknown builtin');

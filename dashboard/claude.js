@@ -1,0 +1,128 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const PROJECTS = path.join(os.homedir(), '.claude', 'projects');
+const CHAT_DIR = path.resolve(process.env.LOCALAPPDATA || os.homedir(), 'devdesk', 'chat');
+const CHUNK = 256 * 1024;
+const parsed = new Map();
+
+function readSlice(file, start, length) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(length);
+    const n = fs.readSync(fd, buf, 0, length, start);
+    return buf.subarray(0, n).toString('utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function jsonLines(text, dropFirst) {
+  const lines = text.split('\n');
+  if (dropFirst) lines.shift();
+  return lines.map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+}
+
+function promptText(entry) {
+  const c = entry && entry.message && entry.message.content;
+  const text = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((p) => p.type === 'text') || {}).text : '';
+  if (!text || /^<(command|local-command|system|task)/.test(text.trim())) return '';
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function parseSession(file, stat) {
+  const head = jsonLines(readSlice(file, 0, Math.min(CHUNK, stat.size)), false);
+  const tail = stat.size > CHUNK ? jsonLines(readSlice(file, stat.size - CHUNK, CHUNK), true) : head;
+  const all = head.concat(tail);
+  const firstUser = head.find((e) => e.type === 'user' && !e.isSidechain && e.cwd);
+  const titles = all.filter((e) => e.type === 'custom-title' || e.type === 'ai-title' || e.type === 'summary');
+  const lastTitle = titles.length ? titles[titles.length - 1] : null;
+  const firstPrompt = head.filter((e) => e.type === 'user' && !e.isSidechain).map(promptText).find(Boolean);
+  const title = (lastTitle && (lastTitle.customTitle || lastTitle.aiTitle || lastTitle.title || lastTitle.summary)) || firstPrompt || '';
+  if (!firstUser || !title) return null;
+  const scratch = /scratch-workspaces/i.test(firstUser.cwd);
+  const widget = path.resolve(firstUser.cwd).toLowerCase() === CHAT_DIR.toLowerCase();
+  return {
+    id: path.basename(file, '.jsonl'),
+    file,
+    widget,
+    title: title.length > 90 ? `${title.slice(0, 87)}…` : title,
+    cwd: firstUser.cwd,
+    project: widget ? 'Desktop chat' : scratch ? 'No folder' : path.basename(firstUser.cwd),
+    branch: firstUser.gitBranch && firstUser.gitBranch !== 'HEAD' ? firstUser.gitBranch : '',
+    updatedAt: stat.mtimeMs,
+  };
+}
+
+function listSessions(limit = 8) {
+  let files = [];
+  try {
+    for (const dir of fs.readdirSync(PROJECTS, { withFileTypes: true })) {
+      if (!dir.isDirectory()) continue;
+      const full = path.join(PROJECTS, dir.name);
+      for (const f of fs.readdirSync(full)) {
+        if (!f.endsWith('.jsonl')) continue;
+        const file = path.join(full, f);
+        try { files.push({ file, stat: fs.statSync(file) }); } catch {}
+      }
+    }
+  } catch {
+    return [];
+  }
+  files.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs);
+  const out = [];
+  const seen = new Set();
+  for (const { file, stat } of files) {
+    if (out.length >= limit) break;
+    const key = `${file}:${stat.mtimeMs}:${stat.size}`;
+    if (!parsed.has(key)) {
+      let s = null;
+      try { s = parseSession(file, stat); } catch {}
+      parsed.set(key, s);
+    }
+    const s = parsed.get(key);
+    if (!s) continue;
+    const dedupe = `${s.project}|${s.title}`;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    out.push(s);
+  }
+  if (parsed.size > 500) parsed.clear();
+  return out;
+}
+
+function findSession(id) {
+  return listSessions(40).find((s) => s.id === id) || null;
+}
+
+function assistantText(entry) {
+  const c = entry && entry.message && entry.message.content;
+  if (!Array.isArray(c)) return typeof c === 'string' ? c : '';
+  return c.filter((p) => p.type === 'text').map((p) => p.text).join('\n').trim();
+}
+
+function readMessages(session, limit = 30) {
+  const stat = fs.statSync(session.file);
+  const size = Math.min(stat.size, 1024 * 1024);
+  const entries = jsonLines(readSlice(session.file, stat.size - size, size), stat.size > size);
+  const out = [];
+  for (const e of entries) {
+    if (e.isSidechain) continue;
+    if (e.type === 'user') {
+      const t = promptText(e);
+      if (t) out.push({ role: 'user', text: t });
+    } else if (e.type === 'assistant') {
+      const t = assistantText(e);
+      if (!t) continue;
+      const last = out[out.length - 1];
+      if (last && last.role === 'assistant') last.text += `\n\n${t}`;
+      else out.push({ role: 'assistant', text: t });
+    }
+  }
+  return out.slice(-limit);
+}
+
+const publicSession = ({ file, ...rest }) => rest;
+
+module.exports = { listSessions, findSession, readMessages, publicSession, CHAT_DIR };
