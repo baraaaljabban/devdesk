@@ -236,6 +236,7 @@ button { font: inherit; color: inherit; background: none; border: 0; text-align:
 .subhead .arrow { opacity: 0.6; }
 .scroll .list { overflow: visible; }
 .launcher { flex: 0 0 auto; gap: clamp(10px, 0.8vw, 16px); }
+.launcher[hidden] { display: none; }
 
 .prbtn {
   display: flex;

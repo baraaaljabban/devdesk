@@ -79,7 +79,7 @@
     }
   }
 
-  async function openSession(id) {
+  async function openSession(id, { quiet = false } = {}) {
     try {
       const r = await fetch(`/api/claude/messages?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
       if (!r.ok) throw new Error();
@@ -92,7 +92,8 @@
       renderChat();
       chat.scrollTop = chat.scrollHeight;
     } catch {
-      showToast('could not open that session');
+      if (quiet) { storeSession(null); session = null; messages = []; renderChat(); }
+      else showToast('could not open that session');
     }
   }
 
@@ -196,5 +197,5 @@
 
   let saved = null;
   try { saved = localStorage.getItem(STORE_KEY); } catch {}
-  if (saved) openSession(saved).catch(() => {}); else renderChat();
+  if (saved) openSession(saved, { quiet: true }); else renderChat();
 })();

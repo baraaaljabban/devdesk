@@ -364,6 +364,7 @@ async function refresh() {
 
 async function init() {
   try { CONFIG = { ...CONFIG, ...(await (await fetch('/api/config')).json()) }; } catch {}
+  if (CONFIG.launcher === false) $('launcherCard').hidden = true;
   tick();
   setInterval(tick, 1000);
   loadShortcuts();
