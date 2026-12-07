@@ -5,6 +5,8 @@
   "chatModel": "sonnet",
   "launcher": true,
   "videoQuality": "720",
+  "videosPerDay": 4,
+  "videoSpeed": 1,
   "videoOnBattery": false,
   "videoFolder": ""
 }

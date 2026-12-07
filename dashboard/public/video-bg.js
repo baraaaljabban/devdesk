@@ -1,5 +1,6 @@
 (() => {
   const FADE_MS = 1200;
+  const STAGE_S = 8;
   const vids = [$('vidA'), $('vidB')];
   const cap = $('wpCaption');
   const text = $('wpText');
@@ -9,13 +10,38 @@
 
   let info = null;
   let active = -1;
-  let currentSrc = '';
+  let cur = null;
+  let staged = null;
   let crossfading = false;
+  let jumpPending = false;
+  let note = '';
+  let noteTimer = null;
   let pollTimer = null;
+  let playToken = 0;
 
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DevDesk': '1' }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+  const items = () => (info && info.playlist) || [];
+  const rate = () => (info && info.speed) || 1;
+  const indexOf = (item) => (item ? items().findIndex((v) => v.id === item.id) : -1);
+
+  function nextAfter(item) {
+    const list = items();
+    const i = indexOf(item);
+    for (let k = 1; k <= list.length; k++) {
+      const v = list[(i + k) % list.length];
+      if (v.ready) return v;
+    }
+    return null;
+  }
 
   function playing() { return active >= 0 && vids[active].classList.contains('on'); }
+
+  function flash(msg) {
+    note = msg;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { note = ''; window.renderCaption(); }, 4000);
+    window.renderCaption();
+  }
 
   let photoTimer = null;
   function photoVisible(on) {
@@ -27,11 +53,14 @@
 
   window.renderCaption = function renderCaption() {
     const photo = window.__photoCaption;
-    const videoOn = playing() && info;
-    if (videoOn) {
-      text.innerHTML = `🎬 <b>${esc(info.title)}</b> · ${esc(info.credit)}`;
-      text.title = info.credit === 'Mixkit' ? 'Mixkit Stock Video Free License' : '';
-      if (info.page) { text.dataset.open = JSON.stringify({ kind: 'url', url: info.page }); text.dataset.label = 'video page'; } else delete text.dataset.open;
+    if (playing() && cur) {
+      const n = items().length;
+      const i = indexOf(cur);
+      const pos = n > 1 && i >= 0 ? ` <span class="dim">${i + 1}/${n}</span>` : '';
+      const extra = note ? ` <span class="dim">· ${esc(note)}</span>` : '';
+      text.innerHTML = `🎬 <b>${esc(cur.title)}</b> · ${esc(cur.credit)}${pos}${extra}`;
+      text.title = cur.credit === 'Mixkit' ? `Mixkit Stock Video Free License${cur.quality ? ` · ${cur.quality === '2160' ? '4K' : `${cur.quality}p`}` : ''}` : '';
+      if (cur.page) { text.dataset.open = JSON.stringify({ kind: 'url', url: cur.page }); text.dataset.label = 'video page'; } else delete text.dataset.open;
     } else if (photo) {
       text.innerHTML = photo.html;
       text.title = photo.title;
@@ -42,18 +71,21 @@
     }
     const canVideo = info && info.available;
     ctrl.hidden = !canVideo;
-    nextBtn.hidden = !(canVideo && info.mode === 'video');
+    nextBtn.classList.toggle('ghost', !(canVideo && info.mode === 'video'));
     modeBtn.textContent = info && info.mode === 'video' ? '🖼' : '🎬';
     modeBtn.title = info && info.mode === 'video' ? 'Switch to photo' : 'Switch to video';
+    nextBtn.title = 'Next clip';
     cap.hidden = false;
   };
 
   function fadeOutAll() {
+    playToken++;
     photoVisible(true);
     vids.forEach((v) => v.classList.remove('on'));
     setTimeout(() => vids.forEach((v) => { if (!v.classList.contains('on')) v.pause(); }), FADE_MS + 50);
     active = -1;
-    currentSrc = '';
+    cur = null;
+    staged = null;
     window.renderCaption();
   }
 
@@ -71,53 +103,79 @@
     }, FADE_MS + 100);
   }
 
-  function startOn(idx, src) {
+  function load(v, item) {
+    if (v.dataset.id !== item.id) {
+      v.dataset.id = item.id;
+      v.src = item.src;
+    }
+    v.defaultPlaybackRate = rate();
+    v.playbackRate = rate();
+  }
+
+  function play(item) {
+    const token = ++playToken;
+    const idx = active === 0 ? 1 : 0;
     const v = vids[idx];
     const other = vids[1 - idx];
-    v.src = src;
-    v.currentTime = 0;
+    crossfading = true;
+    load(v, item);
+    if (v.currentTime > 0.05) { try { v.currentTime = 0; } catch {} }
     const go = () => {
+      if (token !== playToken) return;
+      v.playbackRate = rate();
       v.play().catch(() => {});
       layerOver(v, other);
       if (!other.classList.contains('on')) other.pause();
       active = idx;
-      currentSrc = src;
+      cur = item;
+      staged = null;
+      jumpPending = false;
+      nextBtn.classList.remove('spin');
       photoVisible(false);
       window.renderCaption();
+      setTimeout(() => { if (token === playToken) crossfading = false; }, FADE_MS + 150);
     };
     if (v.readyState >= 3) go();
     else v.addEventListener('canplay', go, { once: true });
+    setTimeout(() => { if (token === playToken && active !== idx) crossfading = false; }, 15000);
   }
 
-  function loopCrossfade(e) {
+  function onTime(e) {
     const v = e.target;
-    const idx = vids.indexOf(v);
-    if (idx !== active || crossfading || !v.duration || v.duration < FADE_MS / 500) return;
-    if (v.currentTime < v.duration - FADE_MS / 1000 - 0.15) return;
-    crossfading = true;
-    const other = vids[1 - idx];
-    if (other.src !== v.src) other.src = v.src;
-    other.currentTime = 0;
-    other.play().catch(() => {});
-    layerOver(other, v);
-    active = 1 - idx;
-    setTimeout(() => { crossfading = false; }, FADE_MS + 150);
+    if (vids.indexOf(v) !== active || crossfading || !v.duration) return;
+    const left = (v.duration - v.currentTime) / (v.playbackRate || 1);
+    const other = vids[1 - active];
+    if (!staged && left < STAGE_S && !other.classList.contains('on')) {
+      staged = nextAfter(cur) || cur;
+      load(other, staged);
+      if (other.currentTime > 0.05) { try { other.currentTime = 0; } catch {} }
+    }
+    if (left <= FADE_MS / 1000 + 0.15 && v.duration > (FADE_MS / 1000) * 2) play(staged || nextAfter(cur) || cur);
   }
+
   vids.forEach((v) => {
-    v.addEventListener('timeupdate', loopCrossfade);
-    v.addEventListener('ended', (e) => { if (vids.indexOf(e.target) === active) { e.target.currentTime = 0; e.target.play().catch(() => {}); } });
+    v.addEventListener('timeupdate', onTime);
+    v.addEventListener('ended', (e) => { if (vids.indexOf(e.target) === active && !crossfading) play(staged || nextAfter(cur) || cur); });
     v.addEventListener('error', () => { if (window.__report) window.__report('video', `video error ${v.error && v.error.code}`, v.src, 0, 0, ''); });
   });
 
   function apply() {
     clearTimeout(pollTimer);
     if (!info || !info.available) { fadeOutAll(); return; }
-    const blockedByBattery = info.onBattery && !info.playOnBattery;
-    if (info.mode !== 'video' || blockedByBattery) { fadeOutAll(); return; }
-    if (!info.ready) { window.renderCaption(); pollTimer = setTimeout(refresh, 8000); return; }
-    const src = info.src;
-    if (src !== currentSrc) startOn(active === 0 ? 1 : 0, src);
-    else window.renderCaption();
+    if (info.mode !== 'video' || (info.onBattery && !info.playOnBattery)) { fadeOutAll(); return; }
+    const list = items();
+    if (list.some((v) => !v.ready)) pollTimer = setTimeout(refresh, 8000);
+    if (staged && indexOf(staged) < 0) staged = null;
+    const first = list.find((v) => v.ready);
+    if (!playing()) {
+      if (first) play(first);
+      window.renderCaption();
+      return;
+    }
+    const same = list.find((v) => v.id === cur.id);
+    if (same) cur = same;
+    else if (jumpPending && first && !crossfading) play(first);
+    window.renderCaption();
   }
 
   async function refresh() {
@@ -127,11 +185,19 @@
 
   nextBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
+    if (crossfading) return;
+    const list = items();
+    const later = list.slice(indexOf(cur) + 1);
+    const nxt = later.find((v) => v.ready);
+    if (nxt) { play(nxt); return; }
+    if (later.length) { flash('next clip still downloading'); return; }
     nextBtn.classList.add('spin');
-    try { info = { ...info, ...(await post('/api/video/next')) }; } catch {}
-    nextBtn.classList.remove('spin');
+    try { info = { ...info, ...(await post('/api/video/next')) }; } catch { nextBtn.classList.remove('spin'); return; }
+    jumpPending = true;
+    if (!info.playlist.some((v) => v.ready)) flash('downloading new clips…');
     apply();
   });
+
   modeBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
     const mode = info && info.mode === 'video' ? 'photo' : 'video';

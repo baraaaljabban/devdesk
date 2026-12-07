@@ -37,12 +37,21 @@ module.exports = function createVideo({ config }) {
       } catch {}
     }
     const list = readJson(path.join(ROOT, 'data', 'videos.json'), { videos: [] }).videos;
-    const want1080 = String(cfg.videoQuality) === '1080';
-    const sharp = want1080 ? list.filter((v) => v.has1080) : [];
-    return (sharp.length ? sharp : list).map((v) => {
-      const q = want1080 && v.has1080 ? '1080' : '720';
-      return { ...v, id: v.id, file: `${v.id}-${q}`, url: `https://assets.mixkit.co/videos/${v.id}/${v.id}-${q}.mp4`, credit: 'Mixkit' };
+    const want = String(cfg.videoQuality || '720');
+    const qualityOf = (v) => {
+      if (want === 'best' || want === '2160') return v.has2160 ? '2160' : v.has1080 ? '1080' : null;
+      if (want === '1080') return v.has1080 ? '1080' : null;
+      return '720';
+    };
+    const usable = list.filter((v) => qualityOf(v));
+    return (usable.length ? usable : list).map((v) => {
+      const q = qualityOf(v) || '720';
+      return { ...v, quality: q, file: `${v.id}-${q}`, url: `https://assets.mixkit.co/videos/${v.id}/${v.id}-${q}.mp4`, credit: 'Mixkit' };
     });
+  }
+
+  function perDay() {
+    return Math.max(1, Math.min(10, Number(config().videosPerDay) || 4));
   }
 
   function state() {
@@ -53,15 +62,16 @@ module.exports = function createVideo({ config }) {
     fs.writeFileSync(STATE, JSON.stringify(s));
   }
 
-  function pick(offsetDelta = 0) {
+  function playlist(offsetDelta = 0) {
     const list = catalog();
-    if (!list.length) return null;
+    if (!list.length) return [];
     const s = state();
     if (s.date !== today()) { s.date = today(); s.offset = 0; }
     s.offset += offsetDelta;
     if (offsetDelta) saveState(s);
-    const idx = ((dayNumber() + s.offset) % list.length + list.length) % list.length;
-    return { video: list[idx], next: list[(idx + 1) % list.length] };
+    const n = Math.min(perDay(), list.length);
+    const start = (((dayNumber() + s.offset) * n) % list.length + list.length) % list.length;
+    return Array.from({ length: n }, (_, i) => list[(start + i) % list.length]);
   }
 
   function cachePath(v) {
@@ -70,7 +80,22 @@ module.exports = function createVideo({ config }) {
 
   function prune(keepIds) {
     const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.mp4')).map((f) => ({ f, t: fs.statSync(path.join(DIR, f)).mtimeMs })).sort((a, b) => b.t - a.t);
-    files.slice(KEEP).forEach(({ f }) => { if (!keepIds.has(f)) { try { fs.unlinkSync(path.join(DIR, f)); } catch {} } });
+    files.slice(Math.max(KEEP, keepIds.size + 1)).forEach(({ f }) => { if (!keepIds.has(f)) { try { fs.unlinkSync(path.join(DIR, f)); } catch {} } });
+  }
+
+  let queue = Promise.resolve();
+  const queued = new Set();
+  function fetchAll(items) {
+    const keep = new Set(items.map((v) => path.basename(cachePath(v))));
+    let added = false;
+    for (const v of items) {
+      const dest = cachePath(v);
+      if (v.local || fs.existsSync(dest) || queued.has(dest)) continue;
+      queued.add(dest);
+      added = true;
+      queue = queue.then(() => download(v)).catch(() => {}).then(() => queued.delete(dest));
+    }
+    if (added) queue = queue.then(() => prune(keep)).catch(() => {});
   }
 
   function download(v) {
@@ -97,22 +122,23 @@ module.exports = function createVideo({ config }) {
   }
 
   async function current({ advance = 0 } = {}) {
-    const p = pick(advance);
-    if (!p) return { available: false };
-    const { video, next } = p;
-    let ready = fs.existsSync(cachePath(video));
-    if (!ready) download(video).then(() => prune(new Set([path.basename(cachePath(video)), path.basename(cachePath(next))]))).catch(() => {});
-    else download(next).catch(() => {});
+    const items = playlist(advance);
+    if (!items.length) return { available: false };
+    fetchAll(items);
+    const speed = Number(config().videoSpeed) || 1;
     return {
       available: true,
-      ready,
       mode: state().mode,
-      id: video.id,
-      title: video.title,
-      credit: video.credit,
-      page: video.page || null,
-      src: `/api/video/file?id=${encodeURIComponent(video.id)}`,
-      downloading: !ready,
+      speed: Math.max(0.5, Math.min(1.5, speed)),
+      playlist: items.map((v) => ({
+        id: v.id,
+        title: v.title,
+        credit: v.credit,
+        quality: v.quality || null,
+        page: v.page || null,
+        src: `/api/video/file?id=${encodeURIComponent(v.id)}`,
+        ready: Boolean(v.local) || fs.existsSync(cachePath(v)),
+      })),
     };
   }
 

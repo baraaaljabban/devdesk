@@ -91,6 +91,7 @@ button { font: inherit; color: inherit; background: none; border: 0; text-align:
 .wp-text { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .wp-text:hover { color: #fff; }
 .wp-caption b { font-weight: 600; }
+.wp-caption .dim { opacity: 0.6; }
 .wp-ctrl { display: flex; gap: 4px; flex: 0 0 auto; }
 .wp-btn {
   width: 26px; height: 22px; border-radius: 7px; display: grid; place-items: center; cursor: pointer; font-size: 0.95em;
@@ -98,7 +99,8 @@ button { font: inherit; color: inherit; background: none; border: 0; text-align:
 }
 .wp-btn:hover { background: rgba(183, 148, 246, 0.35); }
 .wp-btn.spin { animation: spin 0.8s linear infinite; }
-.wp-btn.off { margin-inline-start: 6px; }
+.wp-btn.ghost { visibility: hidden; }
+.wp-btn.off { margin-inline: 2px 6px; }
 .wp-btn.off:hover { background: rgba(255, 107, 129, 0.35); }
 .wp-btn.armed { width: auto; padding: 0 10px; background: rgba(255, 107, 129, 0.55); white-space: nowrap; }
 @keyframes spin { to { transform: rotate(360deg); } }
