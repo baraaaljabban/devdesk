@@ -15,7 +15,8 @@ A developer desktop for Windows 11: a live dashboard wallpaper, a lock screen th
 - **Claude card**: chat with Claude right on the desktop (streamed replies through your local Claude Code, no tools), browse your recent Claude Code sessions, and resume any of them in Windows Terminal. Needs Lively's input forwarding set to mouse + keyboard
 - CPU and GPU cards: load, temperature, clock, power, memory, load history
 - Weather (wttr.in), commits today / this week across your repos, work hours from lock/unlock
-- Background is your current Windows wallpaper (Spotlight rotates it daily); caption links to "about this picture"
+- **Video background**: a different short nature clip every day (51 hand-picked clips from [Mixkit](https://mixkit.co/license/#videoFree), free license, no attribution required), crossfaded at the loop point. ⟳ picks another clip, 🖼 / 🎬 switches between video and photo. Clips download in the background and the last 7 are cached. Pauses when another app is focused (Lively) and on battery unless `videoOnBattery` is true. Measured: about 13% GPU (mostly the hardware video decoder) and under 1% CPU at 720p; `"videoQuality": "1080"` is sharper and costs about twice as much. Set `videoFolder` to rotate your own clips instead
+- Photo mode uses your current Windows wallpaper (Spotlight rotates it daily); caption links to "about this picture"
 - Everything is clickable: PRs open on GitHub, repos open in VS Code, CPU/GPU open Task Manager
 - Idle cost measured at about 1% CPU and 3% GPU
 
