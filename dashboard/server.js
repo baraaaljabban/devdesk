@@ -57,6 +57,20 @@ function cached(ttlMs, fn) {
 
 const hardware = createHardware({ run, cached });
 const video = createVideo({ config: () => actions.config() });
+
+const DESK_STATE = path.join(path.dirname(LOG_FILE), 'desk.json');
+const LIVELY = ['ProgramFiles', 'LOCALAPPDATA']
+  .map((v) => path.join(process.env[v] || '', v === 'ProgramFiles' ? 'Lively Wallpaper' : 'Programs\\Lively Wallpaper', 'Lively.exe'))
+  .find((p) => fs.existsSync(p));
+
+function deskOff() {
+  try { return JSON.parse(fs.readFileSync(DESK_STATE, 'utf8')).off === true; } catch { return false; }
+}
+
+function closeWallpaper() {
+  if (!LIVELY) return;
+  require('child_process').spawn(LIVELY, ['closewp', '--monitor', '-1'], { detached: true, stdio: 'ignore' }).unref();
+}
 const wallpaper = createWallpaper({ run, cached });
 
 function toast(title, message) {
@@ -254,6 +268,15 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       return send(res, 200, { mode: video.setMode(b.mode) });
     }
+    if (url.pathname === '/api/desk/off') {
+      if (!trusted()) return send(res, 403, { error: 'forbidden' });
+      if (DEMO) return send(res, 200, { ok: true, demo: true });
+      fs.mkdirSync(path.dirname(DESK_STATE), { recursive: true });
+      fs.writeFileSync(DESK_STATE, JSON.stringify({ off: true, at: new Date().toISOString() }));
+      send(res, 200, { ok: true });
+      setTimeout(closeWallpaper, 600);
+      return undefined;
+    }
     if (url.pathname === '/api/client-error') {
       if (!trusted()) return send(res, 403, { error: 'forbidden' });
       const b = await readBody(req);
@@ -318,4 +341,5 @@ server.on('error', (e) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`devdesk dashboard on http://localhost:${PORT}`);
   if (!DEMO) { github(); weather().catch(() => {}); commits(); hardware(); }
+  if (!DEMO && deskOff()) [20_000, 90_000].forEach((ms) => setTimeout(() => { if (deskOff()) closeWallpaper(); }, ms).unref());
 });

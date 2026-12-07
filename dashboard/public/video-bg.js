@@ -45,7 +45,7 @@
     nextBtn.hidden = !(canVideo && info.mode === 'video');
     modeBtn.textContent = info && info.mode === 'video' ? '🖼' : '🎬';
     modeBtn.title = info && info.mode === 'video' ? 'Switch to photo' : 'Switch to video';
-    cap.hidden = !text.innerHTML && ctrl.hidden;
+    cap.hidden = false;
   };
 
   function fadeOutAll() {
@@ -57,6 +57,20 @@
     window.renderCaption();
   }
 
+  function layerOver(incoming, outgoing) {
+    incoming.classList.add('top');
+    outgoing.classList.remove('top');
+    incoming.classList.add('on');
+    setTimeout(() => {
+      if (!incoming.classList.contains('on') || !outgoing.classList.contains('on')) return;
+      outgoing.style.transition = 'none';
+      outgoing.classList.remove('on');
+      void outgoing.offsetWidth;
+      outgoing.style.transition = '';
+      outgoing.pause();
+    }, FADE_MS + 100);
+  }
+
   function startOn(idx, src) {
     const v = vids[idx];
     const other = vids[1 - idx];
@@ -64,9 +78,8 @@
     v.currentTime = 0;
     const go = () => {
       v.play().catch(() => {});
-      v.classList.add('on');
-      other.classList.remove('on');
-      setTimeout(() => { if (!other.classList.contains('on')) other.pause(); }, FADE_MS + 50);
+      layerOver(v, other);
+      if (!other.classList.contains('on')) other.pause();
       active = idx;
       currentSrc = src;
       photoVisible(false);
@@ -86,10 +99,9 @@
     if (other.src !== v.src) other.src = v.src;
     other.currentTime = 0;
     other.play().catch(() => {});
-    other.classList.add('on');
-    v.classList.remove('on');
+    layerOver(other, v);
     active = 1 - idx;
-    setTimeout(() => { v.pause(); crossfading = false; }, FADE_MS + 100);
+    setTimeout(() => { crossfading = false; }, FADE_MS + 150);
   }
   vids.forEach((v) => {
     v.addEventListener('timeupdate', loopCrossfade);
@@ -125,6 +137,21 @@
     const mode = info && info.mode === 'video' ? 'photo' : 'video';
     try { await post('/api/video/mode', { mode }); } catch {}
     await refresh();
+  });
+
+  const offBtn = $('deskOff');
+  let offArmed = null;
+  offBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!offArmed) {
+      offBtn.classList.add('armed');
+      offBtn.textContent = '⏻ click again to restore Windows wallpaper';
+      offArmed = setTimeout(() => { offArmed = null; offBtn.classList.remove('armed'); offBtn.textContent = '⏻'; }, 4000);
+      return;
+    }
+    clearTimeout(offArmed);
+    offBtn.textContent = '⏻ restoring…';
+    try { await post('/api/desk/off'); } catch {}
   });
 
   refresh();

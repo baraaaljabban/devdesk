@@ -5,7 +5,7 @@ const https = require('https');
 const ROOT = path.resolve(__dirname, '..');
 const DIR = path.join(process.env.LOCALAPPDATA || ROOT, 'devdesk', 'videos');
 const STATE = path.join(DIR, 'state.json');
-const KEEP = 7;
+const KEEP = 5;
 const VIDEO_EXT = new Set(['.mp4', '.webm', '.mov', '.m4v']);
 
 function readJson(file, fallback) {
@@ -38,7 +38,8 @@ module.exports = function createVideo({ config }) {
     }
     const list = readJson(path.join(ROOT, 'data', 'videos.json'), { videos: [] }).videos;
     const want1080 = String(cfg.videoQuality) === '1080';
-    return list.map((v) => {
+    const sharp = want1080 ? list.filter((v) => v.has1080) : [];
+    return (sharp.length ? sharp : list).map((v) => {
       const q = want1080 && v.has1080 ? '1080' : '720';
       return { ...v, id: v.id, file: `${v.id}-${q}`, url: `https://assets.mixkit.co/videos/${v.id}/${v.id}-${q}.mp4`, credit: 'Mixkit' };
     });
