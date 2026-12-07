@@ -194,7 +194,7 @@ button { font: inherit; color: inherit; background: none; border: 0; text-align:
 .cl-history .hist.current { background: rgba(183, 148, 246, 0.14); }
 .side .claude { position: relative; }
 .cl-jump {
-  position: absolute; right: 18px; bottom: 64px; width: 30px; height: 30px; border-radius: 50%;
+  position: absolute; z-index: 4; right: 18px; bottom: 92px; width: 30px; height: 30px; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer; font-weight: 700;
   background: rgba(30, 33, 52, 0.95); border: 1px solid rgba(183, 148, 246, 0.5); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
 }
@@ -236,6 +236,19 @@ button { font: inherit; color: inherit; background: none; border: 0; text-align:
 .fade-top { --ft: 22px; }
 .fade-bottom { --fb: 28px; }
 .dragging { cursor: grabbing; }
+.edge-strip {
+  position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center;
+  pointer-events: auto; cursor: pointer; border-radius: 10px; font-size: 10px; color: rgba(255, 255, 255, 0.55);
+  transition: background 0.2s, color 0.2s;
+}
+.edge-strip[hidden] { display: none; }
+.edge-strip span { padding: 1px 10px; border-radius: 999px; background: rgba(20, 22, 36, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); }
+.edge-strip.up { background: linear-gradient(180deg, rgba(183, 148, 246, 0.14), transparent); }
+.edge-strip.down { background: linear-gradient(0deg, rgba(183, 148, 246, 0.14), transparent); }
+.edge-strip:hover, .edge-strip.active { color: #fff; }
+.edge-strip.up:hover, .edge-strip.up.active { background: linear-gradient(180deg, rgba(183, 148, 246, 0.35), transparent); }
+.edge-strip.down:hover, .edge-strip.down.active { background: linear-gradient(0deg, rgba(183, 148, 246, 0.35), transparent); }
+.edge-strip.active span { background: rgba(183, 148, 246, 0.45); }
 .dragging, .dragging * { user-select: none !important; }
 .commits .list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .commits .list::-webkit-scrollbar { display: none; }

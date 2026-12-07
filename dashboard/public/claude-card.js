@@ -266,7 +266,10 @@
     if (h) openSession(h.dataset.session);
   });
   input.addEventListener('mousedown', (e) => e.stopPropagation());
-  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = ''; input.blur(); } });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { input.value = ''; input.blur(); }
+    else if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); (history.hidden ? chatScroll : history.__smooth).page(e.key === 'PageUp' ? -1 : 1); }
+  });
 
   let lastKeydown = { key: '', at: -1000 };
   input.addEventListener('keydown', (e) => {

@@ -63,6 +63,12 @@ function streamChat({ message, sessionId, cwd, fork, model }, res) {
   const finish = (extra = {}) => {
     if (finished) return;
     finished = true;
+    if (extra.error) {
+      const oneLine = String(extra.error).replace(/\s+/g, ' ').trim();
+      extra.error = /prompt is too long|context.*(limit|length)/i.test(oneLine)
+        ? 'this session is too big to continue here, open it in the terminal instead'
+        : oneLine.length > 220 ? `${oneLine.slice(0, 217)}…` : oneLine;
+    }
     send({ type: 'done', text: full, ...extra });
     res.end();
     if (active === child) active = null;

@@ -14,10 +14,73 @@ function smoothScroll(el) {
   let lastWheel = { d: 0, t: -1000 };
   const max = () => Math.max(0, el.scrollHeight - el.clientHeight);
 
+  const host = el.parentElement;
+  if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+  const strips = ['up', 'down'].map((dir) => {
+    const s = document.createElement('div');
+    s.className = `edge-strip ${dir}`;
+    s.innerHTML = `<span>${dir === 'up' ? '▲' : '▼'}</span>`;
+    s.hidden = true;
+    host.appendChild(s);
+    return s;
+  });
+
+  function placeStrips() {
+    const H = 26;
+    for (const s of strips) {
+      s.style.left = `${el.offsetLeft}px`;
+      s.style.width = `${el.clientWidth}px`;
+      s.style.top = `${s.classList.contains('up') ? el.offsetTop : el.offsetTop + el.offsetHeight - H}px`;
+      s.style.height = `${H}px`;
+    }
+  }
+
+  let hoverDir = 0;
+  let hoverStart = 0;
+  let hoverLast = 0;
+  let hoverAnim = null;
+  function hoverStop() { clearInterval(hoverAnim); hoverAnim = null; }
+  function hoverStep() {
+    if (!hoverDir || el.offsetParent === null) { hoverStop(); return; }
+    const now = performance.now();
+    const dt = Math.min(64, now - hoverLast);
+    hoverLast = now;
+    const pxPerMs = Math.min(1.1, 0.16 + (now - hoverStart) / 900);
+    el.scrollTop += hoverDir * pxPerMs * dt;
+    target = el.scrollTop;
+    edges();
+    const m = max();
+    if ((hoverDir < 0 && el.scrollTop <= 0) || (hoverDir > 0 && el.scrollTop >= m)) { hoverDir = 0; hoverStop(); }
+  }
+  strips.forEach((s, i) => {
+    const dir = i === 0 ? -1 : 1;
+    s.addEventListener('mouseenter', () => {
+      stop();
+      hoverDir = dir;
+      hoverStart = hoverLast = performance.now();
+      s.classList.add('active');
+      if (!hoverAnim) hoverAnim = setInterval(hoverStep, 16);
+    });
+    s.addEventListener('mouseleave', () => { if (hoverDir === dir) hoverDir = 0; s.classList.remove('active'); });
+    s.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hoverDir = 0;
+      scrollTo(el.scrollTop + dir * el.clientHeight * 0.85);
+    });
+  });
+
   function edges() {
     const m = max();
-    el.classList.toggle('fade-top', el.scrollTop > 4);
-    el.classList.toggle('fade-bottom', m > 0 && el.scrollTop < m - 4);
+    const canUp = el.scrollTop > 4;
+    const canDown = m > 0 && el.scrollTop < m - 4;
+    el.classList.toggle('fade-top', canUp);
+    el.classList.toggle('fade-bottom', canDown);
+    const visible = el.offsetParent !== null;
+    if (strips[0].hidden === (canUp && visible) || strips[1].hidden === (canDown && visible)) placeStrips();
+    strips[0].hidden = !(canUp && visible);
+    strips[1].hidden = !(canDown && visible);
+    if (!canUp) strips[0].classList.remove('active');
+    if (!canDown) strips[1].classList.remove('active');
     if (el.__onScroll) el.__onScroll(m - el.scrollTop);
   }
 
@@ -117,12 +180,15 @@ function smoothScroll(el) {
   });
 
   el.addEventListener('scroll', () => { if (!anim && !down) target = el.scrollTop; edges(); }, { passive: true });
-  if (window.ResizeObserver) new ResizeObserver(edges).observe(el);
+  if (window.ResizeObserver) new ResizeObserver(() => { placeStrips(); edges(); }).observe(el);
+  new MutationObserver(edges).observe(el, { attributes: true, attributeFilter: ['hidden'] });
   new MutationObserver(edges).observe(el, { childList: true, subtree: true, characterData: true });
   edges();
 
   el.__smooth = {
     scrollTo,
+    page: (dir) => scrollTo(el.scrollTop + dir * el.clientHeight * 0.85),
+    refresh: () => { placeStrips(); edges(); },
     toBottom: (smooth = true) => scrollTo(max(), smooth),
     distanceFromBottom: () => max() - el.scrollTop,
   };

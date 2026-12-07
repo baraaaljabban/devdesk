@@ -7,6 +7,11 @@ const CHAT_DIR = path.resolve(process.env.LOCALAPPDATA || os.homedir(), 'devdesk
 const CHUNK = 256 * 1024;
 const parsed = new Map();
 
+function forkIds() {
+  try { return new Set(JSON.parse(fs.readFileSync(path.join(path.dirname(CHAT_DIR), 'forks.json'), 'utf8'))); }
+  catch { return new Set(); }
+}
+
 function readSlice(file, start, length) {
   const fd = fs.openSync(file, 'r');
   try {
@@ -31,9 +36,12 @@ function cleanPrompt(text) {
 }
 
 function promptText(entry) {
+  if (!entry || entry.isMeta || entry.isCompactSummary || entry.isVisibleInTranscriptOnly) return '';
   const c = entry && entry.message && entry.message.content;
   const parts = typeof c === 'string' ? [c] : Array.isArray(c) ? c.filter((p) => p.type === 'text').map((p) => p.text) : [];
-  const text = parts.map(cleanPrompt).filter((t) => t && !/^<[a-z-]+[\s>]/i.test(t)).join('\n\n');
+  const text = parts.map(cleanPrompt)
+    .filter((t) => t && !/^<[a-z-]+[\s>]/i.test(t) && !/^\[Request interrupted/i.test(t) && !/^Base directory for this skill:/i.test(t) && !/^Caveat: The messages below/i.test(t))
+    .join('\n\n');
   return text.trim();
 }
 
@@ -90,7 +98,7 @@ function listSessions(limit = 8) {
     }
     const s = parsed.get(key);
     if (!s) continue;
-    const dedupe = `${s.project}|${s.title}`;
+    const dedupe = `${s.project}|${s.title}|${forkIds().has(s.id) ? 'fork' : ''}`;
     if (seen.has(dedupe)) continue;
     seen.add(dedupe);
     out.push(s);
@@ -114,19 +122,21 @@ function readMessages(session, limit = 30) {
   const size = Math.min(stat.size, 1024 * 1024);
   const entries = jsonLines(readSlice(session.file, stat.size - size, size), stat.size > size);
   const out = [];
+  let finalOfTurn = '';
+  const flush = () => { if (finalOfTurn) out.push({ role: 'assistant', text: finalOfTurn }); finalOfTurn = ''; };
   for (const e of entries) {
     if (e.isSidechain) continue;
     if (e.type === 'user') {
       const t = promptText(e);
-      if (t) out.push({ role: 'user', text: t });
+      if (!t) continue;
+      flush();
+      out.push({ role: 'user', text: t.length > 4000 ? `${t.slice(0, 4000)}…` : t });
     } else if (e.type === 'assistant') {
       const t = assistantText(e);
-      if (!t) continue;
-      const last = out[out.length - 1];
-      if (last && last.role === 'assistant') last.text += `\n\n${t}`;
-      else out.push({ role: 'assistant', text: t });
+      if (t) finalOfTurn = t;
     }
   }
+  flush();
   return out.slice(-limit);
 }
 
