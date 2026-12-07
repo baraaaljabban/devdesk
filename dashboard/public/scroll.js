@@ -1,5 +1,19 @@
 window.dragScrolled = false;
 
+(() => {
+  let sent = 0;
+  const report = (kind, msg, src, line, col, stack) => {
+    if (sent++ > 20) return;
+    fetch('/api/client-error', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-DevDesk': '1' },
+      body: JSON.stringify({ kind, msg: String(msg).slice(0, 500), src, line, col, stack: String(stack || '').slice(0, 1500), ua: navigator.userAgent }),
+    }).catch(() => {});
+  };
+  window.addEventListener('error', (e) => report('error', e.message, e.filename, e.lineno, e.colno, e.error && e.error.stack));
+  window.addEventListener('unhandledrejection', (e) => report('rejection', e.reason && (e.reason.message || e.reason), '', 0, 0, e.reason && e.reason.stack));
+})();
+
 window.addEventListener('click', (e) => {
   if (!window.dragScrolled) return;
   window.dragScrolled = false;

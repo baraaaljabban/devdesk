@@ -236,6 +236,12 @@ const server = http.createServer(async (req, res) => {
       actions.perform(await readBody(req));
       return send(res, 200, { ok: true });
     }
+    if (url.pathname === '/api/client-error') {
+      if (!trusted()) return send(res, 403, { error: 'forbidden' });
+      const b = await readBody(req);
+      logError('client', `${b.kind}: ${b.msg} @ ${b.src}:${b.line}:${b.col}\n${b.stack}\n${b.ua}`);
+      return send(res, 200, { ok: true });
+    }
     if (url.pathname === '/api/claude/sessions') {
       return send(res, 200, DEMO ? demo.claudeSessions() : claude.listSessions(15).map(sessionView));
     }
@@ -243,7 +249,7 @@ const server = http.createServer(async (req, res) => {
       if (DEMO) return send(res, 200, demo.claudeMessages(url.searchParams.get('id')));
       const s = claude.findSession(url.searchParams.get('id'));
       if (!s) return send(res, 404, { error: 'unknown session' });
-      return send(res, 200, { session: sessionView(s), messages: claude.readMessages(s, 60) });
+      return send(res, 200, { session: sessionView(s), messages: claude.readMessages(s, 200) });
     }
     if (url.pathname === '/api/claude/chat') {
       if (!trusted()) return send(res, 403, { error: 'forbidden' });

@@ -117,27 +117,46 @@ function assistantText(entry) {
   return c.filter((p) => p.type === 'text').map((p) => p.text).join('\n').trim();
 }
 
-function readMessages(session, limit = 30) {
+const messageCache = new Map();
+
+function clip(text, max) {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+function readMessages(session, limit = 200) {
   const stat = fs.statSync(session.file);
-  const size = Math.min(stat.size, 1024 * 1024);
-  const entries = jsonLines(readSlice(session.file, stat.size - size, size), stat.size > size);
-  const out = [];
-  let finalOfTurn = '';
-  const flush = () => { if (finalOfTurn) out.push({ role: 'assistant', text: finalOfTurn }); finalOfTurn = ''; };
-  for (const e of entries) {
-    if (e.isSidechain) continue;
-    if (e.type === 'user') {
-      const t = promptText(e);
-      if (!t) continue;
-      flush();
-      out.push({ role: 'user', text: t.length > 4000 ? `${t.slice(0, 4000)}…` : t });
-    } else if (e.type === 'assistant') {
-      const t = assistantText(e);
-      if (t) finalOfTurn = t;
+  const key = `${session.file}:${stat.mtimeMs}:${stat.size}`;
+  if (!messageCache.has(key)) {
+    const out = [];
+    let steps = [];
+    const flush = () => {
+      if (!steps.length) return;
+      const final = steps.pop();
+      out.push({ role: 'assistant', text: clip(final, 12000), steps: steps.map((s) => clip(s, 3000)) });
+      steps = [];
+    };
+    const pushUser = (t) => { flush(); out.push({ role: 'user', text: clip(t, 4000) }); };
+    for (const line of fs.readFileSync(session.file, 'utf8').split('\n')) {
+      if (!line) continue;
+      let e;
+      try { e = JSON.parse(line); } catch { continue; }
+      if (e.isSidechain) continue;
+      if (e.type === 'user') {
+        const t = promptText(e);
+        if (t) pushUser(t);
+      } else if (e.type === 'attachment' && e.attachment && e.attachment.type === 'queued_command') {
+        const t = cleanPrompt(e.attachment.prompt);
+        if (t && !/^<[a-z-]+[\s>]/i.test(t)) pushUser(t);
+      } else if (e.type === 'assistant') {
+        const t = assistantText(e);
+        if (t) steps.push(t);
+      }
     }
+    flush();
+    if (messageCache.size > 20) messageCache.clear();
+    messageCache.set(key, out);
   }
-  flush();
-  return out.slice(-limit);
+  return messageCache.get(key).slice(-limit);
 }
 
 const publicSession = ({ file, ...rest }) => rest;

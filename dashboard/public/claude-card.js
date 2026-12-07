@@ -79,7 +79,11 @@
   }
 
   function bubbleBody(m) {
-    return m.pending && !m.text ? '<span class="typing"><span></span><span></span><span></span></span>' : markdown(m.text || '');
+    if (m.pending && !m.text) return '<span class="typing"><span></span><span></span><span></span></span>';
+    const steps = m.steps && m.steps.length
+      ? `<button type="button" class="steps-toggle" data-steps>▸ ${m.steps.length} earlier update${m.steps.length > 1 ? 's' : ''}</button><div class="steps" hidden>${m.steps.map((s) => `<div class="step">${markdown(s)}</div>`).join('')}</div>`
+      : '';
+    return steps + markdown(m.text || '');
   }
 
   function bubble(m) {
@@ -259,7 +263,13 @@
   $('clHistoryBtn').addEventListener('click', () => showHistory(history.hidden));
   chat.addEventListener('click', (e) => {
     const s = e.target.closest('[data-sug]');
-    if (s) send(s.dataset.sug);
+    if (s) { send(s.dataset.sug); return; }
+    const t = e.target.closest('[data-steps]');
+    if (t) {
+      const box = t.nextElementSibling;
+      box.hidden = !box.hidden;
+      t.textContent = t.textContent.replace(/^[▸▾]/, box.hidden ? '▸' : '▾');
+    }
   });
   history.addEventListener('click', (e) => {
     const h = e.target.closest('[data-session]');
