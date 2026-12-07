@@ -1,10 +1,12 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const { execFile } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIR = path.join(process.env.LOCALAPPDATA || ROOT, 'devdesk', 'videos');
 const STATE = path.join(DIR, 'state.json');
+const CONVERT = path.join(ROOT, 'scripts', 'Convert-Video.ps1');
 const KEEP = 5;
 const VIDEO_EXT = new Set(['.mp4', '.webm', '.mov', '.m4v']);
 
@@ -37,16 +39,18 @@ module.exports = function createVideo({ config }) {
       } catch {}
     }
     const list = readJson(path.join(ROOT, 'data', 'videos.json'), { videos: [] }).videos;
-    const want = String(cfg.videoQuality || '720');
+    const want = String(cfg.videoQuality || '720').toLowerCase();
     const qualityOf = (v) => {
       if (want === 'best' || want === '2160') return v.has2160 ? '2160' : v.has1080 ? '1080' : null;
+      if (want === '1440' || want === '2k') return v.has2160 ? '1440' : v.has1080 ? '1080' : null;
       if (want === '1080') return v.has1080 ? '1080' : null;
       return '720';
     };
     const usable = list.filter((v) => qualityOf(v));
     return (usable.length ? usable : list).map((v) => {
       const q = qualityOf(v) || '720';
-      return { ...v, quality: q, file: `${v.id}-${q}`, url: `https://assets.mixkit.co/videos/${v.id}/${v.id}-${q}.mp4`, credit: 'Mixkit' };
+      const source = q === '1440' ? '2160' : q;
+      return { ...v, quality: q, file: `${v.id}-${q}`, url: `https://assets.mixkit.co/videos/${v.id}/${v.id}-${source}.mp4`, convert: q === '1440' ? 1440 : 0, credit: 'Mixkit' };
     });
   }
 
@@ -103,11 +107,41 @@ module.exports = function createVideo({ config }) {
     const dest = cachePath(v);
     if (fs.existsSync(dest)) return Promise.resolve(dest);
     if (downloading.has(dest)) return downloading.get(dest);
+    const work = v.convert ? fetchSource(v).then((src) => convert(src, dest, v.convert)) : fetchTo(v.url, dest);
+    const p = work.finally(() => downloading.delete(dest));
+    downloading.set(dest, p);
+    return p;
+  }
+
+  function fetchSource(v) {
+    const src = path.join(DIR, `${v.id}-2160.mp4`);
+    return fs.existsSync(src) ? Promise.resolve(src) : fetchTo(v.url, src);
+  }
+
+  function convert(src, dest, height) {
+    const tmp = dest.replace(/\.mp4$/, '.converting.mp4');
+    return new Promise((resolve, reject) => {
+      execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', CONVERT, '-In', src, '-Out', tmp, '-Height', String(height), '-Mbps', '20'], { windowsHide: true, timeout: 10 * 60_000 }, (err) => {
+        try {
+          if (!err && fs.existsSync(tmp) && fs.statSync(tmp).size > 0) {
+            fs.renameSync(tmp, dest);
+            try { fs.unlinkSync(src); } catch {}
+          } else {
+            try { fs.unlinkSync(tmp); } catch {}
+            fs.renameSync(src, dest);
+          }
+          resolve(dest);
+        } catch (e) { reject(e); }
+      });
+    });
+  }
+
+  function fetchTo(url, dest) {
     const tmp = `${dest}.part`;
-    const p = new Promise((resolve, reject) => {
-      const get = (url, hops) => {
-        https.get(url, { headers: { 'User-Agent': 'devdesk' } }, (res) => {
-          if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) { res.resume(); return get(new URL(res.headers.location, url).toString(), hops + 1); }
+    return new Promise((resolve, reject) => {
+      const get = (u, hops) => {
+        https.get(u, { headers: { 'User-Agent': 'devdesk' } }, (res) => {
+          if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) { res.resume(); return get(new URL(res.headers.location, u).toString(), hops + 1); }
           if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); }
           const out = fs.createWriteStream(tmp);
           res.pipe(out);
@@ -115,10 +149,8 @@ module.exports = function createVideo({ config }) {
           out.on('error', reject);
         }).on('error', reject).setTimeout(60000, function onTimeout() { this.destroy(new Error('timeout')); });
       };
-      get(v.url, 0);
-    }).catch((e) => { try { fs.unlinkSync(tmp); } catch {} throw e; }).finally(() => downloading.delete(dest));
-    downloading.set(dest, p);
-    return p;
+      get(url, 0);
+    }).catch((e) => { try { fs.unlinkSync(tmp); } catch {} throw e; });
   }
 
   async function current({ advance = 0 } = {}) {
