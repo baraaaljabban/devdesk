@@ -1,7 +1,9 @@
 (() => {
   const STORE_KEY = 'devdesk.claude.session';
+  const BIG_SESSION_KB = 3000;
   const SUGGESTIONS = ['اشرحلي regex', 'Write a commit message for my last change', 'ترجملي جملة للإنجليزي', 'Tip of the day for Flutter'];
 
+  const card = $('claudeCard');
   const chat = $('clChat');
   const history = $('clHistory');
   const banner = $('clBanner');
@@ -9,10 +11,22 @@
   const input = $('clInput');
   const sendBtn = $('clSend');
 
+  const jump = document.createElement('button');
+  jump.className = 'cl-jump';
+  jump.type = 'button';
+  jump.textContent = '↓';
+  jump.title = 'Jump to the latest message';
+  jump.hidden = true;
+  card.appendChild(jump);
+
+  const chatScroll = smoothScroll(chat);
+  smoothScroll(history);
+
   let session = null;
   let messages = [];
   let busy = false;
   let controller = null;
+  let liveBubble = null;
 
   function storeSession(id) {
     try { if (id) localStorage.setItem(STORE_KEY, id); else localStorage.removeItem(STORE_KEY); } catch {}
@@ -22,57 +36,112 @@
     return text
       .replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`)
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,!?]|$)/g, '$1<i>$2</i>')
       .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, (_, t, u) => `<span class="lnk" data-open="${attr({ kind: 'url', url: u.replace(/&amp;/g, '&') })}">${t}</span>`);
   }
 
+  function block(lines) {
+    const out = [];
+    let list = null;
+    const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+    for (const raw of lines) {
+      const line = raw.trimEnd();
+      let m;
+      if (!line.trim()) { closeList(); continue; }
+      if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) {
+        if (list !== 'ul') { closeList(); out.push('<ul>'); list = 'ul'; }
+        out.push(`<li dir="auto">${inline(m[1])}</li>`);
+      } else if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
+        if (list !== 'ol') { closeList(); out.push('<ol>'); list = 'ol'; }
+        out.push(`<li dir="auto">${inline(m[1])}</li>`);
+      } else if ((m = line.match(/^#{1,4}\s+(.*)$/))) {
+        closeList();
+        out.push(`<p class="h" dir="auto">${inline(m[1])}</p>`);
+      } else if ((m = line.match(/^&gt;\s?(.*)$/))) {
+        closeList();
+        out.push(`<blockquote dir="auto">${inline(m[1])}</blockquote>`);
+      } else {
+        closeList();
+        const prev = out[out.length - 1];
+        if (prev && prev.startsWith('<p dir="auto">') && !prev.endsWith('</p>')) out[out.length - 1] = `${prev}<br>${inline(line)}`;
+        else out.push(`<p dir="auto">${inline(line)}`);
+      }
+    }
+    closeList();
+    return out.map((s) => (s.startsWith('<p dir="auto">') && !s.endsWith('</p>') ? `${s}</p>` : s)).join('');
+  }
+
   function markdown(src) {
-    const parts = esc(src).split(/```[a-zA-Z0-9_-]*\n?/);
-    return parts.map((part, i) => {
-      if (i % 2 === 1) return `<pre><code>${part.replace(/\n$/, '')}</code></pre>`;
-      return part.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
-        .map((p) => `<p dir="auto">${inline(p).replace(/\n/g, '<br>')}</p>`).join('');
-    }).join('');
+    const parts = esc(src).split(/```[a-zA-Z0-9_+-]*\n?/);
+    return parts.map((part, i) => (i % 2 === 1
+      ? `<pre><code>${part.replace(/\n$/, '')}</code></pre>`
+      : block(part.split('\n')))).join('');
+  }
+
+  function bubbleBody(m) {
+    return m.pending && !m.text ? '<span class="typing"><span></span><span></span><span></span></span>' : markdown(m.text || '');
   }
 
   function bubble(m) {
-    const cls = `msg ${m.role}${m.error ? ' error' : ''}`;
-    const body = m.pending && !m.text ? '<span class="typing"><span></span><span></span><span></span></span>' : markdown(m.text || '');
-    return `<div class="${cls}" dir="auto">${body}</div>`;
+    return `<div class="msg ${m.role}${m.error ? ' error' : ''}" dir="auto">${bubbleBody(m)}</div>`;
   }
 
-  function renderChat() {
+  function stickIfNear(force) {
+    if (force || chatScroll.distanceFromBottom() < 90) chatScroll.toBottom(!force);
+  }
+
+  function renderChat({ toBottom = false } = {}) {
+    liveBubble = null;
     if (!messages.length) {
-      chat.innerHTML = `<div class="cl-empty"><div>أهلين 👋 اكتب سؤالك تحت أو جرّب:</div><div class="cl-sugs">${SUGGESTIONS.map((s) => `<button class="cl-sug" data-sug="${esc(s)}" dir="auto">${esc(s)}</button>`).join('')}</div></div>`;
+      chat.innerHTML = `<div class="cl-empty"><div>أهلين 👋 اكتب سؤالك تحت أو جرّب:</div><div class="cl-sugs">${SUGGESTIONS.map((s) => `<button type="button" class="cl-sug" data-sug="${esc(s)}" dir="auto">${esc(s)}</button>`).join('')}</div></div>`;
+      jump.hidden = true;
       return;
     }
-    const nearBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 60;
+    const wasNear = chatScroll.distanceFromBottom() < 90;
     chat.innerHTML = messages.map(bubble).join('');
-    if (nearBottom || busy) chat.scrollTop = chat.scrollHeight;
+    if (toBottom) chatScroll.toBottom(false);
+    else if (wasNear) chatScroll.toBottom(true);
   }
 
-  function setBanner() {
-    if (session && !session.widget) {
-      banner.innerHTML = `<span>👀 ${esc(session.project)} session — read-only here, a new message starts a fresh chat</span><span class="go" data-open="${attr({ kind: 'claude-resume', id: session.id })}" data-label="resume in terminal">Continue in terminal ↗</span>`;
-      banner.hidden = false;
-    } else {
-      banner.hidden = true;
+  function updateLive(m) {
+    if (!liveBubble || !liveBubble.isConnected) {
+      renderChat();
+      liveBubble = chat.lastElementChild;
     }
+    liveBubble.className = `msg ${m.role}${m.error ? ' error' : ''}`;
+    liveBubble.innerHTML = bubbleBody(m);
+    stickIfNear(false);
+  }
+
+  chat.__onScroll = (fromBottom) => { jump.hidden = !messages.length || fromBottom < 120 || !history.hidden; };
+  jump.addEventListener('click', () => chatScroll.toBottom(true));
+
+  function setBanner() {
+    if (!session || session.widget) { banner.hidden = true; return; }
+    const big = session.sizeKb > BIG_SESSION_KB ? ' · big session, the first reply is slower' : '';
+    const text = session.owned
+      ? `↪ your copy of a ${esc(session.project)} session${big}`
+      : `👀 ${esc(session.project)} session · replying continues a copy here, the original stays untouched${big}`;
+    banner.innerHTML = `<span>${text}</span><span class="go" data-open="${attr({ kind: 'claude-resume', id: session.id })}" data-label="resume in terminal">Terminal ↗</span>`;
+    banner.hidden = false;
   }
 
   function showHistory(on) {
     history.hidden = !on;
     chat.hidden = on;
+    jump.hidden = true;
     $('clHistoryBtn').classList.toggle('on', on);
     if (on) loadHistory();
+    else chat.__onScroll(chatScroll.distanceFromBottom());
   }
 
   async function loadHistory() {
-    history.innerHTML = '<div class="cl-empty">…</div>';
+    if (!history.children.length) history.innerHTML = '<div class="cl-empty">…</div>';
     try {
       const list = await (await fetch('/api/claude/sessions', { cache: 'no-store' })).json();
-      history.innerHTML = list.length ? list.map((s) => `<div class="hist" data-session="${esc(s.id)}">
-          <span class="dot ${s.widget ? '' : 'term'}"></span>
-          <span class="pr-text"><span class="t" dir="auto">${esc(s.title)}</span><span class="sub">${esc(s.project)}${s.branch ? ` · ${esc(s.branch)}` : ''}</span></span>
+      history.innerHTML = list.length ? list.map((s) => `<div class="hist${session && s.id === session.id ? ' current' : ''}" data-session="${esc(s.id)}">
+          <span class="dot ${s.widget ? '' : s.owned ? 'fork' : 'term'}"></span>
+          <span class="pr-text"><span class="t" dir="auto">${esc(s.title)}</span><span class="sub">${s.owned && !s.widget ? '↪ ' : ''}${esc(s.project)}${s.branch ? ` · ${esc(s.branch)}` : ''}${s.sizeKb > BIG_SESSION_KB ? ' · big' : ''}</span></span>
           <span class="meta">${ago(s.updatedAt)}</span></div>`).join('') : '<div class="cl-empty">No sessions yet</div>';
     } catch {
       history.innerHTML = '<div class="cl-empty">Could not read sessions</div>';
@@ -80,19 +149,19 @@
   }
 
   async function openSession(id, { quiet = false } = {}) {
+    if (busy && controller) controller.abort();
     try {
       const r = await fetch(`/api/claude/messages?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
       if (!r.ok) throw new Error();
       const d = await r.json();
       session = d.session;
       messages = d.messages;
-      storeSession(session.widget ? session.id : null);
+      storeSession(session.id);
       setBanner();
       showHistory(false);
-      renderChat();
-      chat.scrollTop = chat.scrollHeight;
+      renderChat({ toBottom: true });
     } catch {
-      if (quiet) { storeSession(null); session = null; messages = []; renderChat(); }
+      if (quiet) { storeSession(null); session = null; messages = []; setBanner(); renderChat(); }
       else showToast('could not open that session');
     }
   }
@@ -108,25 +177,31 @@
     input.focus();
   }
 
+  function setBusy(on) {
+    busy = on;
+    sendBtn.textContent = on ? '■' : '➤';
+    sendBtn.title = on ? 'Stop' : 'Send';
+    card.classList.toggle('busy', on);
+  }
+
   async function send(text) {
     text = text.trim();
     if (!text || busy) return;
-    if (session && !session.widget) { session = null; messages = []; setBanner(); }
     showHistory(false);
-    busy = true;
-    sendBtn.disabled = true;
+    setBusy(true);
     input.value = '';
     messages.push({ role: 'user', text });
     const reply = { role: 'assistant', text: '', pending: true };
     messages.push(reply);
-    renderChat();
+    renderChat({ toBottom: true });
+    liveBubble = chat.lastElementChild;
 
     controller = new AbortController();
     try {
       const r = await fetch('/api/claude/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-DevDesk': '1' },
-        body: JSON.stringify({ message: text, sessionId: session && session.widget ? session.id : null }),
+        body: JSON.stringify({ message: text, sessionId: session ? session.id : null }),
         signal: controller.signal,
       });
       if (!r.ok || !r.body) {
@@ -145,31 +220,41 @@
           const line = buf.slice(0, i);
           buf = buf.slice(i + 1);
           if (!line.trim()) continue;
-          const ev = JSON.parse(line);
+          let ev;
+          try { ev = JSON.parse(line); } catch { continue; }
           if (ev.type === 'session') {
-            session = { id: ev.id, widget: true, project: 'Desktop chat', title: text };
+            session = session
+              ? { ...session, id: ev.id, owned: true }
+              : { id: ev.id, widget: true, owned: true, project: 'Desktop chat', title: text };
             storeSession(ev.id);
+            setBanner();
           } else if (ev.type === 'delta') {
             reply.text += ev.text;
-            renderChat();
+            reply.pending = false;
+            updateLive(reply);
           } else if (ev.type === 'done') {
-            if (ev.error) { reply.text = reply.text || `⚠️ ${ev.error}`; reply.error = !reply.text || reply.text.startsWith('⚠️'); }
+            if (ev.error && !reply.text) { reply.text = `⚠️ ${ev.error}`; reply.error = true; }
             else if (ev.text && !reply.text) reply.text = ev.text;
           }
         }
       }
+      if (!reply.text) { reply.text = '⚠️ no reply came back, try again'; reply.error = true; }
     } catch (e) {
-      if (e.name !== 'AbortError') { reply.text = `⚠️ ${e.message || 'chat failed'}`; reply.error = true; }
+      if (e.name === 'AbortError') reply.text = reply.text ? `${reply.text} …` : '⏹ stopped';
+      else { reply.text = `⚠️ ${e.message || 'chat failed'}`; reply.error = true; }
     } finally {
       reply.pending = false;
-      busy = false;
-      sendBtn.disabled = false;
       controller = null;
-      renderChat();
+      setBusy(false);
+      updateLive(reply);
     }
   }
 
-  form.addEventListener('submit', (e) => { e.preventDefault(); send(input.value); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (busy) { if (controller) controller.abort(); return; }
+    send(input.value);
+  });
   $('clNewBtn').addEventListener('click', newChat);
   $('clHistoryBtn').addEventListener('click', () => showHistory(history.hidden));
   chat.addEventListener('click', (e) => {
@@ -181,6 +266,7 @@
     if (h) openSession(h.dataset.session);
   });
   input.addEventListener('mousedown', (e) => e.stopPropagation());
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = ''; input.blur(); } });
 
   let lastKeydown = { key: '', at: -1000 };
   input.addEventListener('keydown', (e) => {
@@ -192,8 +278,6 @@
     }
     lastKeydown = { key: e.key, at: now };
   }, true);
-
-  if (typeof enableDragScroll === 'function') { enableDragScroll(chat); enableDragScroll(history); }
 
   let saved = null;
   try { saved = localStorage.getItem(STORE_KEY); } catch {}

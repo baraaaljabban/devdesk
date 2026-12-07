@@ -52,24 +52,14 @@ async function openAction(action, label) {
   }
 }
 
-let dragScrolled = false;
-function enableDragScroll(el) {
-  let startY = 0, startTop = 0, down = false;
-  el.addEventListener('mousedown', (e) => { down = true; dragScrolled = false; startY = e.clientY; startTop = el.scrollTop; });
-  window.addEventListener('mousemove', (e) => {
-    if (!down) return;
-    const dy = e.clientY - startY;
-    if (Math.abs(dy) > 5) dragScrolled = true;
-    if (dragScrolled) el.scrollTop = startTop - dy;
-  });
-  window.addEventListener('mouseup', () => { down = false; });
-}
-
+let lastOpen = { key: '', at: 0 };
 document.addEventListener('click', (e) => {
-  if (dragScrolled) { dragScrolled = false; e.stopPropagation(); return; }
   const el = e.target.closest('[data-open]');
   if (!el) return;
   e.stopPropagation();
+  const now = Date.now();
+  if (el.dataset.open === lastOpen.key && now - lastOpen.at < 800) return;
+  lastOpen = { key: el.dataset.open, at: now };
   const label = el.dataset.label || el.querySelector('.t, .tl, b, h2')?.textContent?.trim();
   openAction(JSON.parse(el.dataset.open), label);
 });
@@ -368,7 +358,8 @@ async function init() {
   tick();
   setInterval(tick, 1000);
   loadShortcuts();
-  enableDragScroll($('prScroll'));
+  smoothScroll($('prScroll'));
+  smoothScroll($('cRepos'));
   refreshWallpaper();
   setInterval(refreshWallpaper, 120000);
   try { fun = await (await fetch('/api/fun')).json(); } catch {}

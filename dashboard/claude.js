@@ -24,11 +24,17 @@ function jsonLines(text, dropFirst) {
   return lines.map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
 }
 
+function cleanPrompt(text) {
+  return String(text || '')
+    .replace(/<(system-reminder|command-[a-z-]+|local-command-[a-z-]+|ide_[a-z_]+|task-notification)[^>]*>[\s\S]*?<\/\1>/g, '')
+    .trim();
+}
+
 function promptText(entry) {
   const c = entry && entry.message && entry.message.content;
-  const text = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((p) => p.type === 'text') || {}).text : '';
-  if (!text || /^<(command|local-command|system|task)/.test(text.trim())) return '';
-  return text.replace(/\s+/g, ' ').trim();
+  const parts = typeof c === 'string' ? [c] : Array.isArray(c) ? c.filter((p) => p.type === 'text').map((p) => p.text) : [];
+  const text = parts.map(cleanPrompt).filter((t) => t && !/^<[a-z-]+[\s>]/i.test(t)).join('\n\n');
+  return text.trim();
 }
 
 function parseSession(file, stat) {
@@ -51,6 +57,7 @@ function parseSession(file, stat) {
     cwd: firstUser.cwd,
     project: widget ? 'Desktop chat' : scratch ? 'No folder' : path.basename(firstUser.cwd),
     branch: firstUser.gitBranch && firstUser.gitBranch !== 'HEAD' ? firstUser.gitBranch : '',
+    sizeKb: Math.round(stat.size / 1024),
     updatedAt: stat.mtimeMs,
   };
 }

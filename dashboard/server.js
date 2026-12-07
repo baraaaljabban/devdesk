@@ -9,7 +9,9 @@ const createWallpaper = require('./wallpaper');
 const createWorktime = require('./worktime');
 const renderLock = require('./lock');
 const claude = require('./claude');
-const { streamChat } = require('./chat');
+const { streamChat, isFork } = require('./chat');
+
+const sessionView = (s) => ({ ...claude.publicSession(s), owned: s.widget || isFork(s.id) });
 
 const PORT = Number(process.env.DEVDESK_PORT || 4317);
 const LOG_FILE = path.join(process.env.LOCALAPPDATA || __dirname, 'devdesk', 'server.log');
@@ -235,13 +237,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
     if (url.pathname === '/api/claude/sessions') {
-      return send(res, 200, DEMO ? demo.claudeSessions() : claude.listSessions(10).map(claude.publicSession));
+      return send(res, 200, DEMO ? demo.claudeSessions() : claude.listSessions(15).map(sessionView));
     }
     if (url.pathname === '/api/claude/messages') {
       if (DEMO) return send(res, 200, demo.claudeMessages(url.searchParams.get('id')));
       const s = claude.findSession(url.searchParams.get('id'));
       if (!s) return send(res, 404, { error: 'unknown session' });
-      return send(res, 200, { session: claude.publicSession(s), messages: claude.readMessages(s) });
+      return send(res, 200, { session: sessionView(s), messages: claude.readMessages(s, 60) });
     }
     if (url.pathname === '/api/claude/chat') {
       if (!trusted()) return send(res, 403, { error: 'forbidden' });
@@ -261,12 +263,19 @@ const server = http.createServer(async (req, res) => {
         return undefined;
       }
       let sessionId = null;
+      let cwd = null;
+      let fork = false;
       if (body.sessionId) {
         const s = claude.findSession(body.sessionId);
-        if (!s || !s.widget) return send(res, 400, { error: 'only desktop chats can be continued here' });
+        if (!s) return send(res, 400, { error: 'that session no longer exists' });
         sessionId = s.id;
+        if (!s.widget) {
+          if (!fs.existsSync(s.cwd)) return send(res, 400, { error: 'that session\'s folder no longer exists' });
+          cwd = s.cwd;
+          fork = !isFork(s.id);
+        }
       }
-      return streamChat({ message, sessionId, model: actions.config().chatModel }, res);
+      return streamChat({ message, sessionId, cwd, fork, model: actions.config().chatModel }, res);
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true }, 'application/json', { 'Access-Control-Allow-Origin': '*' });
     const file = path.normalize(path.join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname));

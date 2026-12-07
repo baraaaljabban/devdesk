@@ -21,9 +21,24 @@ function resolveClaude() {
   return claudeExe;
 }
 
+const FORKS_FILE = path.join(path.dirname(CHAT_DIR), 'forks.json');
+let forks = null;
+function loadForks() {
+  if (!forks) {
+    try { forks = new Set(JSON.parse(fs.readFileSync(FORKS_FILE, 'utf8'))); } catch { forks = new Set(); }
+  }
+  return forks;
+}
+function addFork(id) {
+  const set = loadForks();
+  set.add(id);
+  try { fs.writeFileSync(FORKS_FILE, JSON.stringify([...set].slice(-500))); } catch {}
+}
+const isFork = (id) => loadForks().has(id);
+
 let active = null;
 
-function streamChat({ message, sessionId, model }, res) {
+function streamChat({ message, sessionId, cwd, fork, model }, res) {
   fs.mkdirSync(CHAT_DIR, { recursive: true });
   if (active) { try { active.kill(); } catch {} active = null; }
 
@@ -32,11 +47,13 @@ function streamChat({ message, sessionId, model }, res) {
     '--append-system-prompt', SYSTEM];
   if (model) args.push('--model', model);
   if (sessionId) args.push('--resume', sessionId);
+  if (sessionId && fork) args.push('--fork-session');
+  const workDir = cwd || CHAT_DIR;
 
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
   const send = (obj) => { try { res.write(`${JSON.stringify(obj)}\n`); } catch {} };
 
-  const child = spawn(resolveClaude(), args, { cwd: CHAT_DIR, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(resolveClaude(), args, { cwd: workDir, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   active = child;
   let buffer = '';
   let full = '';
@@ -60,7 +77,10 @@ function streamChat({ message, sessionId, model }, res) {
       if (!line) continue;
       let e;
       try { e = JSON.parse(line); } catch { continue; }
-      if (e.type === 'system' && e.subtype === 'init') send({ type: 'session', id: e.session_id, model: e.model });
+      if (e.type === 'system' && e.subtype === 'init') {
+        if (cwd) addFork(e.session_id);
+        send({ type: 'session', id: e.session_id, model: e.model, forked: Boolean(sessionId && fork) });
+      }
       else if (e.type === 'stream_event' && e.event && e.event.type === 'content_block_delta' && e.event.delta && e.event.delta.text) {
         full += e.event.delta.text;
         send({ type: 'delta', text: e.event.delta.text });
@@ -78,4 +98,4 @@ function streamChat({ message, sessionId, model }, res) {
   child.stdin.end(message);
 }
 
-module.exports = { streamChat };
+module.exports = { streamChat, isFork };

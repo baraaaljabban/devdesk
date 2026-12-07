@@ -190,6 +190,23 @@ button { font: inherit; color: inherit; background: none; border: 0; text-align:
 .cl-history .hist .meta { font-size: 0.78em; color: var(--muted); }
 .cl-history .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .cl-history .dot.term { background: var(--blue); }
+.cl-history .dot.fork { background: var(--green); }
+.cl-history .hist.current { background: rgba(183, 148, 246, 0.14); }
+.side .claude { position: relative; }
+.cl-jump {
+  position: absolute; right: 18px; bottom: 64px; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; font-weight: 700;
+  background: rgba(30, 33, 52, 0.95); border: 1px solid rgba(183, 148, 246, 0.5); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.cl-jump[hidden] { display: none; }
+.cl-jump:hover { background: rgba(60, 52, 98, 0.98); }
+.msg p { margin: 0 0 6px; }
+.msg p:last-child { margin-bottom: 0; }
+.msg p.h { font-weight: 700; }
+.msg ul, .msg ol { margin: 4px 0 6px; padding-inline-start: 20px; }
+.msg li { margin: 2px 0; }
+.msg blockquote { margin: 4px 0; padding: 2px 10px; border-inline-start: 3px solid rgba(183, 148, 246, 0.6); color: rgba(255, 255, 255, 0.8); }
+.claude.busy .cl-input button { background: linear-gradient(135deg, var(--red), var(--yellow)); }
 
 .cl-input { display: flex; gap: 6px; margin-top: 8px; }
 .cl-input input {
@@ -209,9 +226,19 @@ button { font: inherit; color: inherit; background: none; border: 0; text-align:
   padding: 0 8px 8px;
   scrollbar-width: thin;
   scrollbar-color: rgba(183, 148, 246, 0.45) transparent;
-  -webkit-mask-image: linear-gradient(180deg, black calc(100% - 28px), transparent);
-  mask-image: linear-gradient(180deg, black calc(100% - 28px), transparent);
 }
+.scroll, .commits .list {
+  --ft: 0px;
+  --fb: 0px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, black var(--ft), black calc(100% - var(--fb)), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, black var(--ft), black calc(100% - var(--fb)), transparent 100%);
+}
+.fade-top { --ft: 22px; }
+.fade-bottom { --fb: 28px; }
+.dragging { cursor: grabbing; }
+.dragging, .dragging * { user-select: none !important; }
+.commits .list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.commits .list::-webkit-scrollbar { display: none; }
 .scroll::-webkit-scrollbar { width: 6px; }
 .scroll::-webkit-scrollbar-thumb { background: rgba(183, 148, 246, 0.45); border-radius: 6px; }
 .scroll::-webkit-scrollbar-track { background: transparent; }
