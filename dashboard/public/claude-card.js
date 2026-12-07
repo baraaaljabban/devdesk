@@ -181,6 +181,28 @@
   });
   input.addEventListener('mousedown', (e) => e.stopPropagation());
 
+  let pendingKeys = 0;
+  let sawKeydown = false;
+  let lastEdit = { type: '', data: '', at: 0 };
+  input.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') {
+      sawKeydown = true;
+      pendingKeys = Math.min(pendingKeys + 1, 3);
+    }
+  });
+  input.addEventListener('beforeinput', (e) => {
+    const t = e.inputType;
+    const keyDriven = t === 'insertText' || t === 'deleteContentBackward' || t === 'deleteContentForward';
+    if (!keyDriven) return;
+    const now = performance.now();
+    const dup = !sawKeydown && t === lastEdit.type && (e.data || '') === lastEdit.data && now - lastEdit.at < 25;
+    if (dup || (sawKeydown && pendingKeys === 0)) { e.preventDefault(); return; }
+    pendingKeys = Math.max(0, pendingKeys - 1);
+    lastEdit = { type: t, data: e.data || '', at: now };
+  });
+  form.addEventListener('submit', () => { pendingKeys = 0; }, true);
+
   if (typeof enableDragScroll === 'function') { enableDragScroll(chat); enableDragScroll(history); }
 
   let saved = null;
