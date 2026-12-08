@@ -11,6 +11,7 @@ const renderLock = require('./lock');
 const claude = require('./claude');
 const { streamChat, isFork } = require('./chat');
 const createVideo = require('./video');
+const createPerf = require('./perf');
 
 const sessionView = (s) => ({ ...claude.publicSession(s), owned: s.widget || isFork(s.id) });
 
@@ -57,6 +58,8 @@ function cached(ttlMs, fn) {
 
 const hardware = createHardware({ run, cached });
 const video = createVideo({ config: () => actions.config() });
+const perf = createPerf({ onBattery: async () => { const b = await hardware.battery().catch(() => ({})); return Boolean(b.present && !b.plugged); } });
+let demoPerf = 'performance';
 
 const DESK_STATE = path.join(path.dirname(LOG_FILE), 'desk.json');
 const LIVELY = ['ProgramFiles', 'LOCALAPPDATA']
@@ -276,6 +279,13 @@ const server = http.createServer(async (req, res) => {
       send(res, 200, { ok: true });
       setTimeout(closeWallpaper, 600);
       return undefined;
+    }
+    if (url.pathname === '/api/perf') {
+      if (req.method === 'GET') return send(res, 200, DEMO ? { available: true, mode: demoPerf, onBattery: false, modes: ['silent', 'performance', 'turbo'] } : await perf.status());
+      if (!trusted()) return send(res, 403, { error: 'forbidden' });
+      const b = await readBody(req);
+      if (DEMO) { demoPerf = ['silent', 'performance', 'turbo'].includes(b.mode) ? b.mode : demoPerf; return send(res, 200, { ok: true, available: true, mode: demoPerf, modes: ['silent', 'performance', 'turbo'] }); }
+      return send(res, 200, await perf.set(String(b.mode || '')));
     }
     if (url.pathname === '/api/client-error') {
       if (!trusted()) return send(res, 403, { error: 'forbidden' });

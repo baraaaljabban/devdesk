@@ -40,7 +40,10 @@ module.exports = function createHardware({ run, cached }) {
     }
   }
 
-  return async function hardware() {
+  hardware.battery = battery;
+  return hardware;
+
+  async function hardware() {
     const [info, bat] = await Promise.all([staticInfo().catch(() => ({})), battery().catch(() => ({ present: false }))]);
     const onBattery = bat.present && !bat.plugged;
     const s = sensors() || {};
@@ -59,5 +62,5 @@ module.exports = function createHardware({ run, cached }) {
       gpus,
       sensorsOnline: s.at != null,
     };
-  };
+  }
 };

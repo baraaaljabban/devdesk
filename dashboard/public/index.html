@@ -99,6 +99,11 @@
           <svg class="spark" viewBox="0 0 300 50" preserveAspectRatio="none"><path id="cpuSpark"/></svg>
         </div>
       </div>
+      <div class="pmode" id="perfMode" hidden>
+        <button type="button" data-mode="silent" title="Silent: quiet fans, longest battery"><span class="pm-ic">🍃</span>Silent</button>
+        <button type="button" data-mode="performance" title="Performance: balanced"><span class="pm-ic">⚖️</span>Performance</button>
+        <button type="button" data-mode="turbo" title="Turbo: full power, louder fans"><span class="pm-ic">🚀</span>Turbo</button>
+      </div>
     </article>
 
     <article class="card chip-card clickable" data-open='{"kind":"builtin","id":"taskmgr"}'>
@@ -136,5 +141,6 @@
 <script src="/app.js"></script>
 <script src="/claude-card.js"></script>
 <script src="/video-bg.js"></script>
+<script src="/perf-mode.js"></script>
 </body>
 </html>

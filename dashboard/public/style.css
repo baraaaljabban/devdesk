@@ -386,6 +386,20 @@ button { font: inherit; color: inherit; background: none; border: 0; text-align:
 .pr-dot.review { background: var(--yellow); box-shadow: 0 0 10px var(--yellow); }
 .pr-text { min-width: 0; display: flex; flex-direction: column; }
 
+.pmode { display: flex; gap: 6px; margin-top: 10px; }
+.pmode[hidden] { display: none; }
+.pmode button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 4px; border-radius: 10px; min-width: 0; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.6);
+  font-size: 0.8em; font-weight: 500; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.pmode button:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+.pmode .pm-ic { font-size: 1.05em; }
+.pmode button.on[data-mode="silent"] { background: rgba(80, 200, 140, 0.18); border-color: rgba(80, 200, 140, 0.55); color: #c4f7dc; }
+.pmode button.on[data-mode="performance"] { background: rgba(110, 150, 255, 0.18); border-color: rgba(110, 150, 255, 0.55); color: #d3dcff; }
+.pmode button.on[data-mode="turbo"] { background: rgba(255, 107, 129, 0.2); border-color: rgba(255, 107, 129, 0.6); color: #ffd3da; }
+.pmode button.busy { animation: pmpulse 0.9s ease-in-out infinite; }
+@keyframes pmpulse { 50% { opacity: 0.5; } }
 .sysgrid { display: grid; grid-template-columns: auto 1fr; gap: clamp(12px, 1vw, 24px); align-items: center; flex: 1; }
 .ring { position: relative; width: clamp(84px, 6vw, 140px); aspect-ratio: 1; }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
